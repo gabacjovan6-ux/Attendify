@@ -121,7 +121,7 @@ class _Desk extends State<Workspace> {
                 TextFormField(
                   controller: controllers[f],
                   autofocus: fields.first == f,
-                  obscureText: f == 'password',
+                  obscureText: f == 'password' || f == 'confirm_password',
                   maxLines: f == 'reason' ? 3 : 1,
                   decoration: InputDecoration(
                     labelText:

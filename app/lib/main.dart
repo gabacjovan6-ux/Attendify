@@ -600,6 +600,25 @@ class _GateState extends State<Gate> {
     }
   }
 
+  bool _accessDenied(Object e) {
+    if (e is PostgrestException) {
+      return e.code == 'P0001' || e.code == '42501';
+    }
+    final text = message(e);
+    return text.contains('Administrator access required') ||
+        text.contains('Reauthorize device');
+  }
+
+  Future<void> _forceSignOut() async {
+    final owner = widget.project.ref;
+    try {
+      await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {
+      await DeviceSession(owner).clear();
+    }
+    if (mounted) _clear();
+  }
+
   Future<void> load({String? selected, bool signIn = false}) async {
     if (busy && signIn) return;
     setState(() {
@@ -636,6 +655,11 @@ class _GateState extends State<Gate> {
             throw 'This account has no assigned class. Ask the project owner to approve your verified email using provision-admin.sql.';
           }
         } catch (e) {
+          if (_accessDenied(e)) {
+            await _forceSignOut();
+            error = message(e);
+            return;
+          }
           if (e is String ||
               e is PostgrestException ||
               e is AuthException ||
@@ -656,11 +680,19 @@ class _GateState extends State<Gate> {
           return;
         }
         book = b;
-      } catch (_) {
+      } catch (e) {
         b.dispose();
+        if (_accessDenied(e)) {
+          await _forceSignOut();
+          error = message(e);
+          return;
+        }
         rethrow;
       }
     } catch (e) {
+      if (_accessDenied(e) && Supabase.instance.client.auth.currentUser != null) {
+        await _forceSignOut();
+      }
       error = message(e);
     } finally {
       if (mounted) setState(() => busy = false);
@@ -671,7 +703,12 @@ class _GateState extends State<Gate> {
     if (book != null && book!.queue.isNotEmpty && !book!.locked) {
       throw 'Please back up and synchronize pending records before signing out.';
     }
-    await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
+    final owner = widget.project.ref;
+    try {
+      await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {
+      await DeviceSession(owner).clear();
+    }
     if (mounted) _clear();
   }
 

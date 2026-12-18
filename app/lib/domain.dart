@@ -514,6 +514,7 @@ void project(RowData db, RowData event) {
         };
       }
       s['status'] = 'Closed';
+      s['auto_closed'] = false;
       s['closed_at'] = at;
     } else if (k == 'reopen') {
       if (s['status'] != 'Closed' || (d['reason'] ?? '').trim().isEmpty) {
@@ -521,6 +522,7 @@ void project(RowData db, RowData event) {
       }
       marks.removeWhere((_, m) => m['source'] == 'closure');
       s['status'] = 'Open';
+      s['auto_closed'] = false;
       s['generation']++;
       s['closed_at'] = null;
     } else {

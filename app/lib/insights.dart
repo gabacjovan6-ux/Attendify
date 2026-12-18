@@ -623,14 +623,25 @@ extension _Insights on _Desk {
   Future<void> backup(bool restore) async {
     final data = restore ? await chooseFile() : null;
     if (restore && data == null) return;
+    final fields = restore ? const ['password'] : const ['password', 'confirm_password'];
+    final custom = restore
+        ? const {'password': 'Backup password'}
+        : const {'password': 'Backup password', 'confirm_password': 'Confirm password'};
     final f = await form(
       restore ? 'Restore encrypted backup' : 'Encrypted backup',
-      ['password'],
-      help: 'Use at least 12 characters. Store the password separately. A lost password cannot be recovered.',
+      fields,
+      help: restore
+          ? 'Enter the backup password. A lost password cannot be recovered.'
+          : 'Use at least 12 characters. Store the password separately. A lost password cannot be recovered.',
+      custom: custom,
     );
     if (f == null) return;
+    final password = f['password'] ?? '';
+    if (!restore && password != (f['confirm_password'] ?? '')) {
+      throw 'Passwords do not match.';
+    }
     if (restore) {
-      final json = await readBackup(data!, f['password']);
+      final json = await readBackup(data!, password);
       if (await confirm(
         'Restore these records?',
         b.demo
@@ -642,12 +653,13 @@ extension _Insights on _Desk {
         say('Restore completed. Check synchronization.');
       }
     } else {
-      final bytes = await protectBackup(b.backup(), f['password']);
+      final bytes = await protectBackup(b.backup(), password);
       await download(
         'attendify-${today()}.atb',
         bytes,
         'application/octet-stream',
       );
+      say('Encrypted backup saved.');
     }
   }
 

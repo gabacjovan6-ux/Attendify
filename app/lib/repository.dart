@@ -10,6 +10,7 @@ import 'domain.dart';
 class DeviceSession extends LocalStorage implements GotrueAsyncStorage {
   final String project;
   const DeviceSession(this.project);
+  static const _tokenKey = 'supabase.auth.token';
   String get _session => 'attendify.auth.$project';
   @override
   Future<String?> getItem({required String key}) =>
@@ -23,14 +24,22 @@ class DeviceSession extends LocalStorage implements GotrueAsyncStorage {
   @override
   Future<void> initialize() async {}
   @override
-  Future<String?> accessToken() => readSecret(_session);
+  Future<String?> accessToken() async =>
+      await readSecret(_session) ?? await getItem(key: _tokenKey);
   @override
   Future<bool> hasAccessToken() async => await accessToken() != null;
   @override
-  Future<void> persistSession(String persistSessionString) =>
-      writeSecret(_session, persistSessionString);
+  Future<void> persistSession(String persistSessionString) async {
+    await writeSecret(_session, persistSessionString);
+    await setItem(key: _tokenKey, value: persistSessionString);
+  }
   @override
-  Future<void> removePersistedSession() => writeSecret(_session, null);
+  Future<void> removePersistedSession() async {
+    await writeSecret(_session, null);
+    await removeItem(key: _tokenKey);
+  }
+
+  Future<void> clear() => removePersistedSession();
 }
 
 abstract interface class Remote {

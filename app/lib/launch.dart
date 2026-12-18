@@ -223,6 +223,14 @@ class _LaunchFlowState extends State<LaunchFlow> {
           disconnect: fixedProject
               ? null
               : () async {
+                  final owner = project.ref;
+                  try {
+                    await Supabase.instance.client.auth
+                        .signOut(scope: SignOutScope.local);
+                  } catch (_) {
+                    // Ignore network/auth errors and clear local session below.
+                  }
+                  await DeviceSession(owner).clear();
                   await writeProject(null);
                   await Supabase.instance.dispose();
                   show(_Stage.setup);
