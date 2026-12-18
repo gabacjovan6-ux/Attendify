@@ -1,0 +1,17 @@
+/app/
+/deliverables/
+/docs/
+/supabase/
+/tools/
+/.vscode/
+/.gitattributes
+/.gitignore
+/Start Attendify.cmd
+/*.md
+.env*
+*.dpapi
+*.keystore
+*.jks
+client_secret*.json
+cloud.json
+Attendify-class.json

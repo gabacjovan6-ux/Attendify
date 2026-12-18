@@ -1,0 +1,11 @@
+Attendify | Private Google Drive copy
+
+Use the same approved Google account as the assigned class administrator. Only set up one script per class. Keep the script and folder private. The JSON file includes student names, numbers, institutional emails and attendance. Anyone with access can read it. Obtain authorization before enabling this copy.
+
+1. Open https://script.google.com and make a new standalone project in that Google account.
+2. In Project Settings enable "Show appsscript.json manifest file in editor". Replace the contents of appsscript.json with the supplied manifest. Replace Code.gs with the supplied script. Save both. The manifest enables the Drive advanced service. With a custom Cloud project also enable the Google Drive API there.
+3. Run showClientId. Review and approve the requested permissions. Copy the client ID from the execution log. Under Supabase Authentication > Providers > Google, append it to the existing list of client IDs with a comma. Keep the original web client ID first and keep its secret only in Supabase.
+4. Run installMirror once. Check My Drive for the new Attendify folder. Do not share or move the file. If the run fails, check the execution log. Check Google identity and class membership, and retry installMirror. Never deploy this script as a public web app.
+5. Make a test change in Attendify and allow it to sync to Supabase. Run syncAttendify or wait for the next 15-minute trigger. Confirm the institutional email, class and attendance in Attendify-class.json. Review Executions in Apps Script for any failed jobs.
+
+This is a one-way readable copy. Changes in Drive do not return to Attendify. It excludes personal email, passwords, QR credentials, audit history and changes still pending on a phone. Keep separate database backups. Run stopMirror to stop automatic updates. Delete the Drive copy and revoke the script's Google access separately if needed.

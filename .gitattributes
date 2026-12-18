@@ -1,0 +1,3 @@
+site/** -text
+app/android/gradlew text eol=lf
+*.bat text eol=crlf

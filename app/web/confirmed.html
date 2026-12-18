@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Email confirmation · attendify.</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px;display:grid;min-height:100vh;place-items:center;font:16px/1.6 system-ui;background:#f6f9fc;color:#203043}main{width:min(100%,420px);padding:28px;border:1px solid #dce6f2;background:white;border-radius:18px}b{display:flex;align-items:center;gap:10px;font-size:22px;letter-spacing:-1px}h1{font-size:24px;margin-bottom:8px}p{color:#47596d}a{display:block;background:#215dda;color:white;padding:12px 18px;text-decoration:none;text-align:center;border-radius:12px;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<b><img src="icons/Icon-192.png" width="34" height="34" alt="">attendify.</b>
+<h1 id="status">Check your account</h1>
+<p id="detail">Sign in with your verified email. Only administrators assigned to a class can open it.</p>
+<a href="/">Go to Attendify</a>
+</main>
+<script>
+const query=new URLSearchParams(location.search);
+const fragment=new URLSearchParams(location.hash.substring(1));
+history.replaceState(null,'','/confirmed.html');
+if(query.has('error') || fragment.has('error')){
+ document.getElementById('status').textContent='Check your confirmation link';
+ document.getElementById('detail').textContent='The link may have expired or been used already. Try signing in or request a fresh confirmation.';
+}else if(query.has('code') || fragment.has('access_token')){
+ document.getElementById('status').textContent='Email confirmed';
+ document.getElementById('detail').textContent='You can sign in with your Attendify password. If your class assignment is still pending, choose Refresh classes once the owner finishes setup.';
+}
+</script>
+</body></html>

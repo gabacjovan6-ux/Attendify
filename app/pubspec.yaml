@@ -1,0 +1,52 @@
+name: attendify
+description: "Attendify class administration and offline attendance"
+publish_to: 'none'
+version: 0.3.1+4
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: 1.1.0
+  supabase_flutter: 2.18.5
+  http: 1.7.0
+  url_launcher: 6.3.3
+  flutter_secure_storage: 11.2.0
+  sqflite: 2.4.7
+  cryptography: 2.9.0
+  mobile_scanner: 7.5.1
+  pretty_qr_code: 3.6.0
+  flutter_svg: 2.6.0
+  file_picker: 13.6.3
+  crypto: 3.0.8
+  uuid: 4.7.0
+  image: 4.13.1
+  pdf: 3.13.1
+  excel_community: 2.6.2
+  csv: 8.1.0
+  archive: 4.7.1
+  web: 1.1.2
+  intl: 0.20.3
+
+dev_dependencies:
+  sqflite_common_ffi: 2.4.8
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icons/
+    - assets/brand.png
+    - assets/books.svg
+    - assets/Report.ttf
+    - assets/ReportBold.ttf
+    - assets/notices/
+    - assets/drive/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/Inter.ttf
