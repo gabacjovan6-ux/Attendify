@@ -106,7 +106,13 @@ class Report {
   );
   Tally get totals => tally(sessions);
   String get denominator => include ? 'Including excused' : 'Excluding excused';
-  List<String> get summaryCols => ['Present', 'Absent', 'Excused', 'Rate (%)'];
+  List<String> get summaryCols => [
+    'Present',
+    'Late',
+    'Absent',
+    'Excused',
+    'Rate (%)',
+  ];
   RowData subject(RowData s) => findRow(subjects, s['subject_id']);
   List<RowData> get members => students
       .where((p) => sessions.any((s) => roster(s).contains(p['id'])))
@@ -337,18 +343,28 @@ Future<Uint8List> reportPdf(Report r) async {
         ),
         pw.SizedBox(height: 10),
         pw.Text(
-          'Enrolled in scope  ${r.members.length}     Sessions  ${t.completed}     Present  ${t.present}     Absent  ${t.absent}     Excused  ${t.excused}     Attendance  ${t.percent(r.include)}',
+          'Enrolled in scope  ${r.members.length}     Sessions  ${t.completed}     Present  ${t.present}     Late  ${t.lateCount}     Absent  ${t.absent}     Excused  ${t.excused}     Attendance  ${t.percent(r.include)}',
         ),
         pw.SizedBox(height: 7),
         pw.Row(
           children: [
-            for (final (i, n) in [t.present, t.absent, t.excused].indexed)
+            for (final (i, n) in [
+              t.present,
+              t.lateCount,
+              t.absent,
+              t.excused,
+            ].indexed)
               if (n > 0)
                 pw.Expanded(
                   flex: n,
                   child: pw.Container(
                     height: 10,
-                    color: [ink, PdfColors.orange300, PdfColors.purple200][i],
+                    color: [
+                      ink,
+                      PdfColors.amber300,
+                      PdfColors.orange300,
+                      PdfColors.purple200,
+                    ][i],
                   ),
                 ),
           ],

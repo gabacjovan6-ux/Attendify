@@ -110,6 +110,7 @@ extension _Registry on _Desk {
             heading('Closed meetings'),
             flow([
               chip('${t.present} present', green),
+              chip('${t.lateCount} late', butter),
               chip('${t.absent} absent', peach),
               chip('${t.excused} excused', purple),
               chip(t.percent(include)),

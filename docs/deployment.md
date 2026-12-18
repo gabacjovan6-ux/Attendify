@@ -1,14 +1,14 @@
-# Deploying Attendify 0.3.1
+# Deploying Attendify 0.4.0
 
 The December 18 internal builds use the same hosted Supabase project. The project URL and publishable key are embedded. Public sign-ups are disabled. The administrator has a confirmed email and an assigned class. Google and password login are enabled. The app checks the Google provider when it opens. Keep the downloaded OAuth JSON outside the workspace and deployment files. Scheduled Drive copies require separate authorization.
 
-The [public release](https://github.com/gabacjovan6-ux/Attendify/releases/tag/v0.3.1) includes the Android APK, web ZIP, fictional sample cards and checksums. The [SQL template](../deliverables/Attendify-database.sql) is in the repository. The full deployment ZIP is generated locally by the packaging script.
+The [public release](https://github.com/gabacjovan6-ux/Attendify/releases/tag/v0.4.0) includes the Android APK, web ZIP, fictional sample cards and checksums. The [SQL template](../deliverables/Attendify-database.sql) is in the repository. The full deployment ZIP is generated locally by the packaging script.
 
 | Local build output | Use |
 | --- | --- |
 | `Attendify.apk` | Android release-mode build signed with the local SDK debug certificate for internal installation. Compatible with the previous local test signature. |
 | `Attendify-web.zip` | Compiled Flutter web release. Serve the contents from an approved HTTPS root or use the Windows launcher locally. |
-| `Attendify-database.sql` | Three ordered migrations for an empty Supabase project. Run once. |
+| `Attendify-database.sql` | Four ordered migrations for an empty Supabase project. Run once. |
 | `Attendify-deployment.zip` | Portable source, Android project, tests, migrations, setup scripts, compiled web dashboard and guides. Extract it first and open `Start Attendify.cmd` on Windows. The APK is separate. |
 | `SHA256SUMS.txt` | Compare hashes with `Get-FileHash -Algorithm SHA256` in PowerShell. |
 
@@ -55,6 +55,10 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\stage-web.
 - **Google Auth Platform** — Under the existing Web client, add `https://attendify-eight-roan.vercel.app` to **Authorized JavaScript origins** without a trailing slash. Keep `https://bymspefwslnwbjujrjii.supabase.co/auth/v1/callback` under **Authorized redirect URIs** while using the same project. See [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
 - **Google Drive** — The authorized Apps Script reads from Supabase. Moving the web frontend does not require a new Drive folder, trigger or OAuth client. Review the [Drive instructions](cloud.md#google-drive) if the database project or class changes.
 
+## Attendance timer and email notices
+
+Apply only [migration 004](../supabase/migrations/202612180004_attendance.sql) to an existing 0.3.1 project. It registers a once-per-minute job using [Supabase Cron](https://supabase.com/docs/guides/cron/quickstart). On a database without pg_cron, schedule `select attendify.close_due()` with a trusted database owner. Only new timed sessions are affected. See [sender installation](absence-emails.md) to enable optional mail separately.
+
 ## Android distribution
 
-The APK in [GitHub Releases](https://github.com/gabacjovan6-ux/Attendify/releases/tag/v0.3.1) is intended for internal installation. Use an owner-controlled signing key for store distribution. Before switching certificates, sync all pending changes and back up the device. An installation signed with a different key cannot update the existing app in place.
+The APK in [GitHub Releases](https://github.com/gabacjovan6-ux/Attendify/releases/tag/v0.4.0) is intended for internal installation. Use an owner-controlled signing key for store distribution. Before switching certificates, sync all pending changes and back up the device. An installation signed with a different key cannot update the existing app in place.

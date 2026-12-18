@@ -2,15 +2,15 @@
 
 [Unang gabay](../README.md) · [Windows](windows.md) · [Mga test](validation.md)
 
-**Nakakonekta na ang kasalukuyang builds.** Na-apply na ang tatlong migration at na-provision ang verified admin sa [Attendify project](https://supabase.com/dashboard/project/bymspefwslnwbjujrjii). Naka-enable na ang Google at password login. Naka-off ang public registration. Huwag ulitin ang migration, admin SQL o pag-create ng OAuth client sa project na iyon. Para sa kasalukuyang class, pumunta sa [sync check](#4-patunayan-ang-sync) o sa opsyonal na [Drive setup](#google-drive).
+**Nakakonekta na ang kasalukuyang builds.** Na-apply na ang apat na migration at na-provision ang verified admin sa [Attendify project](https://supabase.com/dashboard/project/bymspefwslnwbjujrjii). Naka-enable na ang Google at password login. Naka-off ang public registration. Huwag ulitin ang migration, admin SQL o pag-create ng OAuth client sa project na iyon. Para sa kasalukuyang class, pumunta sa [sync check](#4-patunayan-ang-sync) o sa opsyonal na [Drive setup](#google-drive).
 
 Ang steps 1–3 ay para sa hiwalay at bagong project. Gawin ito bilang project owner. Ang isang project ay puwedeng gamitin ng parehong Android at web. Subukan muna gamit ang fictional records bago maglagay ng totoong student data.
 
 ## 1. Gumawa ng database
 
 1. Sa [Supabase dashboard](https://supabase.com/dashboard), gumawa ng bagong project sa aprubadong organization at region. Itago ang database password sa password manager. Hintaying matapos ang project setup.
-2. Sa **SQL Editor → New query**, kopyahin ang buong [Attendify-database.sql](../deliverables/Attendify-database.sql) at i-run nang isang beses sa bagong project. Makukuha rin ito sa **Connect your workspace → Setting up a new project? → Download database SQL**. Nasa file ang tatlong migration sa tamang order. Puwedeng tumakbo ang query na walang ibinabalik na rows.
-3. Panatilihing private ang `attendify` schema. Kailangan ng Data API para sa `public` schema. Apat na restricted functions ang ginagamit ng app. Ang SQL sa `supabase/tests` ay pang-disposable database lang. Kung may dati nang schema, mag-backup at i-apply lang ang kulang na [migrations](../supabase/migrations/) ayon sa filename.
+2. Sa **SQL Editor → New query**, kopyahin ang buong [Attendify-database.sql](../deliverables/Attendify-database.sql) at i-run nang isang beses sa bagong project. Makukuha rin ito sa **Connect your workspace → Setting up a new project? → Download database SQL**. Nasa file ang apat na migration sa tamang order. Puwedeng tumakbo ang query na walang ibinabalik na rows.
+3. Panatilihing private ang `attendify` schema. Kailangan ng Data API para sa `public` schema. Limang restricted functions ang ginagamit ng app. Ang SQL sa `supabase/tests` ay pang-disposable database lang. Kung may dati nang schema, mag-backup at i-apply lang ang kulang na [migrations](../supabase/migrations/) ayon sa filename.
 
 ## 2. I-set up ang admin
 
@@ -40,7 +40,7 @@ Para sa kasalukuyang project, ang **Authorized redirect URI** sa Google ay `http
 ### I-assign ang verified account
 
 1. Buksan ang [provision-admin.sql](../supabase/provision-admin.sql) sa hiwalay na query, o kunin mula sa **Download admin SQL**. Palitan ang `REPLACE-ME@example.test` ng confirmed email ng admin. Sa tawag sa `attendify.provision`, palitan sa tamang pagkakasunod ang admin name, school, program, year level, section, academic year at semester. Panatilihin ang single quotes. I-run nang isang beses. Lumilikha ito ng **bagong school at empty class**. Para sa co-admin ng existing class, kailangang mag-assign ng membership sa class na iyon sa halip na magprovision ulit.
-2. I-run nang paisa-isa ang tatlong query sa [verify.sql](../supabase/verify.sql). Sa bagong project, dapat 17 ang protected tables at true ang tatlong checks. Dapat apat ang functions na may signed-in execute, lahat false sa anonymous execute. Dapat 1 ang active admin assignment.
+2. I-run nang paisa-isa ang tatlong query sa [verify.sql](../supabase/verify.sql). Sa bagong project, dapat 18 ang protected tables at true ang tatlong checks. Dapat lima ang functions na may signed-in execute, lahat false sa anonymous execute. Dapat 1 ang active admin assignment.
 3. Kung naka-sign in na gamit ang Google, piliin ang **Refresh classes**. Kung walang class, i-check ang confirmed email, project, user ID at active membership. Huwag luwagan ang permissions ng tables.
 
 ## 3. Ikonekta ang Android at web
@@ -60,6 +60,10 @@ Para sa kasalukuyang project, ang **Authorized redirect URI** sa Google ay `http
 6. Mag-correct gamit ang reason. I-check ang **Activity history** at i-compare ang Excel, CSV at PDF sa closed roster. Subukang mag-sign in bilang ibang test user na walang membership. Dapat walang class access.
 
 Ang Android sync ay tumatakbo pagkatapos ng local write at sumusubok muli kada 30 segundo habang aktibo ang app. Mag-sync bago at pagkatapos ng class. Ang registration, enrollment, card issuance, settings, reopening at cloud exports ay kailangan ng connection. Ang isang na-revoke na QR ay maaaring tanggapin pansamantala sa offline device bago ito ma-validate sa server. I-check ang identity ng may hawak ng card.
+
+## Automatic absence notices
+
+[Pag-activate sa linked Google account at pag-check ng delivery](absence-emails.md)
 
 ## Google Drive
 

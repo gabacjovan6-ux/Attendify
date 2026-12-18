@@ -9,3 +9,9 @@ Use the same approved Google account as the assigned class administrator. Only s
 5. Make a test change in Attendify and allow it to sync to Supabase. Run syncAttendify or wait for the next 15-minute trigger. Confirm the institutional email, class and attendance in Attendify-class.json. Review Executions in Apps Script for any failed jobs.
 
 This is a one-way readable copy. Changes in Drive do not return to Attendify. It excludes personal email, passwords, QR credentials, audit history and changes still pending on a phone. Keep separate database backups. Run stopMirror to stop automatic updates. Delete the Drive copy and revoke the script's Google access separately if needed.
+
+Optional absence emails from the linked account
+
+Use the same private Apps Script project with its existing class-specific Code.gs. Preserve the Drive schedule. Add a Script named Absences and paste Absences.gs into it. Replace the contents of appsscript.json with mail-manifest.json, which adds permission to send mail. Save, select installAbsenceEmails and Run. Review Google permissions. The installer sends no email. Refresh the class in Attendify and check Administrator settings.
+
+Enable Email absent students on a new attendance session. Sync offline attendance before the five-minute buffer ends. Every five minutes the trigger checks closed sessions for up to 24 hours after the scheduled end. It uses the personal address when supplied, otherwise the institutional one. Check the address in advance. Each notice is individual. After an uncertain result, check Sent and the roster before any manual follow-up. A quota limit can delay or prevent delivery. Run stopAbsenceEmails to turn off only the mail trigger.

@@ -66,7 +66,7 @@ function readClass_(device) {
       students:data.students.map(p=>copy(p,'id number name email program year_level section archived created_at')),
       subjects:data.subjects.map(s=>copy(s,'id code name instructor schedule semester academic_year archived roster')),
       sessions:data.sessions.map(s=>{
-        const meeting=copy(s,'id subject_id day start_at end_at opened_at closed_at status generation roster');
+        const meeting=copy(s,'id subject_id day start_at end_at late_at timed opened_at closed_at status generation roster');
         meeting.marks={};
         Object.keys(s.marks).sort().forEach(k=>{
           meeting.marks[k]=copy(s.marks[k],'status source recorded_at original_time version');

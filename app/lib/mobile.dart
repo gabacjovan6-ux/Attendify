@@ -337,7 +337,7 @@ extension _Phone on _Desk {
                       children: [
                         Expanded(
                           child: Text(
-                            '${stats!.present} of ${stats.total} present',
+                            '${stats!.attended} of ${stats.total} attended',
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 14,
@@ -355,7 +355,9 @@ extension _Phone on _Desk {
                       ],
                     ),
                     LinearProgressIndicator(
-                      value: stats.total == 0 ? 0 : stats.present / stats.total,
+                      value: stats.total == 0
+                          ? 0
+                          : stats.attended / stats.total,
                       minHeight: 8,
                       borderRadius: BorderRadius.circular(15),
                       backgroundColor: Colors.white,

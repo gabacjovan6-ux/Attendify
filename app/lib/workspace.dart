@@ -474,7 +474,7 @@ class _Desk extends State<Workspace> {
         1,
         2,
       ),
-      stat('Present today', n.present, 'circle-check', 2, 3),
+      stat('Attended today', n.attended, 'circle-check', 2, 3),
       stat('Absent today', n.absent, 'circle-x', 3, 3),
     ];
     final totals = live == null ? null : tally([live], live: true);
@@ -521,12 +521,12 @@ class _Desk extends State<Workspace> {
                       width: size.maxWidth * .59,
                       child: stack([
                         hint(
-                          '${totals!.present} of ${totals.total} present · ${totals.waiting} left',
+                          '${totals!.attended} of ${totals.total} attended · ${totals.waiting} left',
                         ),
                         LinearProgressIndicator(
                           value: totals.total == 0
                               ? 0
-                              : totals.present / totals.total,
+                              : totals.attended / totals.total,
                           color: deep,
                           backgroundColor: Colors.white,
                           borderRadius: BorderRadius.circular(8),

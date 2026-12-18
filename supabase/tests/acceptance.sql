@@ -65,7 +65,58 @@ begin
  assert not has_function_privilege('anon','public.attendify_apply(uuid,jsonb)','EXECUTE');
  assert not has_function_privilege('authenticated','attendify.proof(uuid)','EXECUTE');
  assert not has_schema_privilege('authenticated','attendify','USAGE');
+ -- Timers and email tests use the disposable database. No external delivery.
+ assert not has_function_privilege('anon','public.attendify_mail(uuid,text,uuid)','EXECUTE');
+ assert not has_function_privilege('authenticated','attendify.close_due()','EXECUTE');
+ assert not has_table_privilege('authenticated','attendify.absence_notices','SELECT');
+ perform public.attendify_mail(c,'install');
+ assert (public.attendify_snapshot(c,dev)->'settings'->>'mail_ready')::boolean;
+ update attendify.classes set mail_since=now()-interval '1 day' where id=c;
+ update attendify.students set personal='chosen@example.test' where id=ids[7];
+ meeting:=gen_random_uuid();
+ t:=jsonb_build_object('id',meeting,'generation',1);
+ perform public.attendify_apply(c,env||jsonb_build_object('event',gen_random_uuid(),'kind','session','data',t||jsonb_build_object(
+ 'subject_id',sub,'start_at',now()-interval '10 min','end_at',now()-interval '6 min','late_at',now()-interval '8 min',
+ 'timed',true,'email_absent',true,'day',((now()-interval '10 min') at time zone 'Asia/Manila')::date,
+ 'status','Open','roster',ids[2:35]))||jsonb_build_object('at',now()-interval '10 min'));
+ for i in 3..5 loop
+   e:=env||jsonb_build_object('event',gen_random_uuid(),'kind','scan','at',now()-interval '8 min'+(i-4)*interval '1 second',
+     'data',t||jsonb_build_object('student_id',ids[i],'proof',public.attendify_cards(c,array[ids[i]])->>ids[i]::text));
+   perform public.attendify_apply(c,e);
+ end loop;
+ assert (select count(*) from attendify.attendance_records where session_id=meeting and status='Late')=2;
+ assert public.attendify_apply(c,e||jsonb_build_object('event',gen_random_uuid()))->>'status'='Late';
+ begin
+   perform public.attendify_apply(c,e||jsonb_build_object('event',gen_random_uuid(),'at',now()-interval '6 min'));
+   raise exception 'post-end scan accepted';
+ exception when raise_exception then if sqlerrm not like 'Attendance has ended%' then raise; end if; end;
+ assert attendify.close_due()=1;
+ assert attendify.close_due()=0;
+ assert (select count(*) from attendify.attendance_records where session_id=meeting and status='Absent')=31;
+ assert public.attendify_mail(c,'claim')='{}'::jsonb;
+ update attendify.attendance_sessions set created_at=now()-interval '12 min' where id=meeting;
+ -- Scan queued before the timer closed. It wins over an automatic absence.
+ perform public.attendify_apply(c,e||jsonb_build_object('event',gen_random_uuid(),
+ 'data',t||jsonb_build_object('student_id',ids[6],'proof',public.attendify_cards(c,array[ids[6]])->>ids[6]::text)));
+ assert (select status='Late' and original_time is not null from attendify.attendance_records where session_id=meeting and student_id=ids[6]);
+ perform public.attendify_apply(c,env||jsonb_build_object('event',gen_random_uuid(),'kind','manual','data',t||jsonb_build_object(
+ 'student_id',ids[9],'status','Excused','version',1,'reason','Approved','session_status','Closed')));
+ for i in 1..29 loop
+   s:=public.attendify_mail(c,'claim');
+   assert s ? 'receipt' and s->>'code'='IT1';
+   if s->>'to'='chosen@example.test' then n:=coalesce(n,0)+1;
+   else assert s->>'to' like 'demo%@example.test' and s->>'to' not in ('demo7@example.test','demo9@example.test','demo6@example.test'); end if;
+   perform public.attendify_mail(c,'sent',(s->>'receipt')::uuid);
+ end loop;
+ assert n is not distinct from 1;
+ assert public.attendify_mail(c,'claim')='{}'::jsonb;
+ assert (public.attendify_snapshot(c,dev)->'sessions'->1->'notices'->>ids[7]::text)='sent';
+ perform public.attendify_apply(c,env||jsonb_build_object('event',gen_random_uuid(),'kind','reopen','data',t||jsonb_build_object('reason','Check roster')));
+ assert attendify.close_due()=0;
+ assert public.attendify_mail(c,'claim')='{}'::jsonb;
+ perform public.attendify_mail(c,'stop');
  perform set_config('request.jwt.claim.sub',stranger::text,true);
+ begin perform public.attendify_mail(c,'install'); raise exception 'unauthorized email passed'; exception when insufficient_privilege then null; end;
  begin perform public.attendify_apply(c,e); raise exception 'wrong class write passed'; exception when insufficient_privilege then null; end;
 end $$;
 set local role authenticated;

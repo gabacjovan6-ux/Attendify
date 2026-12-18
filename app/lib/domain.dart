@@ -25,7 +25,7 @@ RowData findRow(List<RowData> list, String id) => list.firstWhere(
   orElse: () => throw 'Record unavailable. Refresh this class.',
 );
 List<String> roster(RowData s) => (s['roster'] as List).cast<String>();
-const statuses = ['Present', 'Absent', 'Excused'];
+const statuses = ['Present', 'Late', 'Absent', 'Excused'];
 const studentFields = [
   'name',
   'number',
@@ -115,17 +115,24 @@ const subjectNames = [
 ];
 
 class Tally {
-  int present = 0, absent = 0, excused = 0, waiting = 0, completed = 0;
-  int get total => present + absent + excused + waiting;
+  int present = 0,
+      lateCount = 0,
+      absent = 0,
+      excused = 0,
+      waiting = 0,
+      completed = 0;
+  int get attended => present + lateCount;
+  int get total => attended + absent + excused + waiting;
   double? rate([bool include = false]) {
-    final n = present + absent + (include ? excused : 0);
-    return n == 0 ? null : 100 * present / n;
+    final n = attended + absent + (include ? excused : 0);
+    return n == 0 ? null : 100 * attended / n;
   }
 
   String percent([bool include = false]) =>
       rate(include) == null ? '—' : '${rate(include)!.toStringAsFixed(1)}%';
   List<dynamic> columns(bool include) => [
     present,
+    lateCount,
     absent,
     excused,
     rate(include) == null
@@ -147,6 +154,9 @@ Tally tally(Iterable<RowData> meetings, {String? student, bool live = false}) {
       switch (s['marks'][id]?['status']) {
         case 'Present':
           total.present++;
+          break;
+        case 'Late':
+          total.lateCount++;
           break;
         case 'Absent':
           total.absent++;
@@ -204,7 +214,40 @@ void issueSample(RowData s, {int? fixture}) {
       .toIso8601String();
 }
 
-RowData meetingData(RowData subject, DateTime start, DateTime end, bool open) {
+// A cutoff is inclusive. A missing cutoff keeps earlier releases compatible.
+String scanStatus(RowData meeting, String at) {
+  final captured = DateTime.parse(at);
+  if (meeting['timed'] == true &&
+      !captured.isBefore(DateTime.parse(meeting['end_at']))) {
+    throw 'Attendance has ended. Use a manual correction with a reason.';
+  }
+  final lateAt = meeting['late_at'];
+  return lateAt != null && !captured.isBefore(DateTime.parse(lateAt))
+      ? 'Late'
+      : 'Present';
+}
+
+DateTime manilaInstant(DateTime wall) => DateTime.utc(
+  wall.year,
+  wall.month,
+  wall.day,
+  wall.hour,
+  wall.minute,
+).subtract(const Duration(hours: 8));
+
+RowData meetingData(
+  RowData subject,
+  DateTime start,
+  DateTime end,
+  bool open, {
+  bool timed = false,
+  int? lateMinutes,
+  bool emailAbsent = false,
+}) {
+  if (lateMinutes != null &&
+      (lateMinutes < 0 || lateMinutes >= end.difference(start).inMinutes)) {
+    throw 'Choose a late cutoff from the start until before the end.';
+  }
   if (!end.isAfter(start)) throw 'End time must be after the start.';
   if (open && roster(subject).isEmpty) {
     throw 'Enroll students before starting a meeting.';
@@ -212,21 +255,15 @@ RowData meetingData(RowData subject, DateTime start, DateTime end, bool open) {
   return {
     'id': uuid(),
     'day': dateKey(start),
+    'timed': timed,
+    'email_absent': timed && emailAbsent,
+    if (lateMinutes != null)
+      'late_at': manilaInstant(start)
+          .add(Duration(minutes: lateMinutes))
+          .toIso8601String(),
     'subject_id': subject['id'],
-    'start_at': DateTime.utc(
-      start.year,
-      start.month,
-      start.day,
-      start.hour,
-      start.minute,
-    ).subtract(const Duration(hours: 8)).toIso8601String(),
-    'end_at': DateTime.utc(
-      end.year,
-      end.month,
-      end.day,
-      end.hour,
-      end.minute,
-    ).subtract(const Duration(hours: 8)).toIso8601String(),
+    'start_at': manilaInstant(start).toIso8601String(),
+    'end_at': manilaInstant(end).toIso8601String(),
     'status': open ? 'Open' : 'Scheduled',
     'roster': open ? [...roster(subject)] : <String>[],
     'marks': <String, dynamic>{},
@@ -366,8 +403,8 @@ String identify(RowData school, RowData meeting, String proof) {
   }
   final m = meeting['marks'][id];
   if (m != null) {
-    if (m['status'] == 'Present') {
-      throw 'Already recorded as PRESENT. Original time ${clock(m["original_time"] ?? m["recorded_at"])}.';
+    if (m['status'] == 'Present' || m['status'] == 'Late') {
+      throw 'Already recorded as ${m['status'].toString().toUpperCase()}. Original time ${clock(m["original_time"] ?? m["recorded_at"])}.';
     }
     throw 'Already marked ${m["status"]}. Use a manual correction.';
   }
@@ -459,6 +496,10 @@ void project(RowData db, RowData event) {
       if (s['status'] != 'Scheduled' || roster(d).isEmpty) {
         throw 'Select a scheduled meeting with enrolled students.';
       }
+      if (s['timed'] == true &&
+          !DateTime.parse(at).isBefore(DateTime.parse(s['end_at']))) {
+        throw 'This session has ended. Create a new session.';
+      }
       s['status'] = 'Open';
       s['roster'] = d['roster'];
       s['opened_at'] = at;
@@ -499,7 +540,7 @@ void project(RowData db, RowData event) {
               d['session_status'] != s['status'])) {
         throw 'Check the reason, meeting and current decision.';
       }
-      final status = k == 'scan' ? 'Present' : d['status'];
+      final status = k == 'scan' ? scanStatus(s, at) : d['status'];
       audit['details'] = {
         'prior': old?['status'],
         'status': status,

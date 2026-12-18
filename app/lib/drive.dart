@@ -17,7 +17,13 @@ Future<Uint8List> driveSetup(
     throw 'Sign in and choose a valid class first.';
   }
   final archive = Archive();
-  for (final file in ['Code.gs', 'appsscript.json', 'Instructions.txt']) {
+  for (final file in [
+    'Code.gs',
+    'appsscript.json',
+    'Instructions.txt',
+    'Absences.gs',
+    'mail-manifest.json',
+  ]) {
     final template = await rootBundle.loadString('assets/drive/$file');
     final content = utf8.encode(
       template

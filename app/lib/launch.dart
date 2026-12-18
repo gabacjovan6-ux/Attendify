@@ -2,7 +2,7 @@ part of 'main.dart';
 
 const _cameraBridge = MethodChannel('attendify/camera');
 bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-const _policy = '2026-12-17.2';
+const _policy = '2026-12-18.1';
 
 class LaunchFlow extends StatefulWidget {
   final VoidCallback toggle;
@@ -375,6 +375,7 @@ class NoticePage extends StatelessWidget {
       'Who may use the app': 'Use attendify. only to manage attendance you are authorized to handle. Verify the person presenting each card, correct mistakes with a reason and keep accounts and exports private.',
       'What the app records': 'Student names, numbers, email addresses, enrollment, QR references, attendance, dates, corrections, administrator identity, device identifiers and sync activity support class records and reports.',
       'Where records go': 'Shared records go to your configured Supabase project. Android keeps an encrypted offline copy and pending changes. The browser keeps public project settings locally and your login in session storage. Google sign-in shares account identity with Supabase.',
+      'Optional absence emails': 'An authorized administrator can send an individual absence notice with the subject and session time to the student’s personal email, or institutional email if no personal address is on file. Verify addresses and sync offline scans before notifications run.',
       'Optional Google Drive copy': 'An administrator can separately authorize a scheduled copy of the class roster, subjects and attendance to a private Google Drive folder. The copy contains student information. Use only an approved account, restrict access and remove old copies according to school policy.',
       'Camera and files': 'Camera access is optional. The scanner reads QR codes on your device. The app does not store camera footage. A card displays the name, ID, and email. Share each card only with its owner. Downloads remain wherever you save them.',
       'Retention and your choices': 'Archiving preserves attendance history. Retention follows the project operator’s policy. Signing out does not erase the encrypted offline cache. Ask your class administrator to review, correct or remove records and explain retention.',
@@ -407,7 +408,7 @@ class NoticePage extends StatelessWidget {
                         heading('Terms & privacy', 28),
                       ],
                       const SizedBox(height: 7),
-                      hint('attendify.iq  ·  17 December 2026'),
+                      hint('attendify.iq  ·  18 December 2026'),
                       const SizedBox(height: 20),
                       panel(
                         Row(

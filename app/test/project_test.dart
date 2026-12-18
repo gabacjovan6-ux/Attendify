@@ -305,7 +305,7 @@ void main() {
       throwsA(isA<String>()),
     );
     final zip = ZipDecoder().decodeBytes(await driveSetup(project, id, admin));
-    expect(zip.length, 3);
+    expect(zip.length, 5);
     String read(String name) => utf8.decode(zip.findFile(name)!.content);
     final code = read('Code.gs');
     for (final value in [

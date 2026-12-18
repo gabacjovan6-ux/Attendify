@@ -27,7 +27,7 @@ Push-Location $root
 try {
   if(!(Test-Path -LiteralPath $dist)){New-Item -ItemType Directory -Path $dist | Out-Null}
   $version=Get-Content -Raw -LiteralPath "$web\version.json" | ConvertFrom-Json
-  if($version.version -ne '0.3.1'){throw 'Rebuild the 0.3.1 client first.'}
+  if($version.version -ne '0.4.0'){throw 'Rebuild the 0.4.0 client first.'}
   $javascript=[IO.File]::ReadAllText("$web\main.dart.js")
   if($javascript -match 'sb_secret_[A-Za-z0-9_-]{12,}|sbp_[a-f0-9]{36,}|GOCSPX-[A-Za-z0-9_-]{12,}'){throw 'Private credential detected'}
   if($Cloud){
@@ -41,7 +41,7 @@ try {
   & "$env:JAVA_HOME\bin\java.exe" -jar "$sdkTools\lib\apksigner.jar" verify --verbose $apk
   if($LASTEXITCODE){throw 'APK signature verification failed'}
   $badging=& "$sdkTools\aapt2.exe" dump badging $apk
-  if(!($badging -match "application-label:'attendify\.'") -or !($badging -match "versionName='0.3.1'")){throw 'Wrong APK version or branding'}
+  if(!($badging -match "application-label:'attendify\.'") -or !($badging -match "versionName='0.4.0'")){throw 'Wrong APK version or branding'}
   $apkZip=[IO.Compression.ZipFile]::OpenRead($apk)
   try {
     if($badging -match 'application-debuggable'){throw 'Use the release-mode internal APK.'}
@@ -70,7 +70,7 @@ try {
   }finally{$apkZip.Dispose()}
   $sql=Get-ChildItem -File -LiteralPath 'supabase\migrations' -Filter '*.sql' | Sort-Object Name | ForEach-Object {"-- "+$_.Name+"`r`n"+[IO.File]::ReadAllText($_.FullName).Trim()}
   [IO.File]::WriteAllText("$dist\Attendify-database.sql",($sql -join "`r`n`r`n")+"`r`n",$enc)
-  foreach($file in @('Attendify-database.sql','provision-admin.sql','Code.gs','Instructions.txt','appsscript.json')){
+  foreach($file in @('Attendify-database.sql','provision-admin.sql','Code.gs','Instructions.txt','appsscript.json','Absences.gs','mail-manifest.json')){
     $packaged=(Get-FileHash -LiteralPath "$web\assets\assets\drive\$file").Hash
     $reference=if($file -eq 'Attendify-database.sql'){"$dist\$file"}elseif($file -eq 'provision-admin.sql'){"$root\supabase\$file"}else{"$root\app\assets\drive\$file"}
     if($packaged -ne (Get-FileHash -LiteralPath $reference).Hash){throw "Outdated workspace asset: $file"}
@@ -84,7 +84,7 @@ try {
   }
   $bundle+=@(Get-Item -LiteralPath @('README.md','PHASE-1.md','Start Attendify.cmd','app\pubspec.lock','app\pubspec.yaml','app\analysis_options.yaml','app\README.md','app\.metadata','app\android\gradlew.bat','app\android\gradlew','app\android\gradle.properties','app\android\settings.gradle.kts','app\android\build.gradle.kts','app\android\app\build.gradle.kts','supabase\provision-admin.sql','supabase\verify.sql','.vscode\extensions.json','.vscode\launch.json','.gitignore'))
   $bundle+=@(Get-Item -LiteralPath "$dist\Attendify-database.sql")
-  $bundle+=@(Get-Item -LiteralPath @('supabase\config.toml','vercel.json','.vercelignore','.gitattributes'))
+  $bundle+=@(Get-Item -LiteralPath @('supabase\config.toml','Setup absence emails.cmd','vercel.json','.vercelignore','.gitattributes'))
   foreach($screen in @('Admin-sign-in.png','Android-login.png','Android-setup.png','Web-setup.png','Attendify-QR-ID.png','Attendify-QR-ID.pdf')){
     if(Test-Path -LiteralPath "$dist\$screen"){$bundle+=@(Get-Item -LiteralPath "$dist\$screen")}
   }

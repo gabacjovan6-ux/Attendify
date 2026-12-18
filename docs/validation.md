@@ -2,7 +2,15 @@
 
 [Start guide](../README.md) · [Windows test commands](windows.md) · [Shared database procedure](cloud.md)
 
-## Live project checks on December 18, 2026
+## Release 0.4.0
+
+[Timed attendance tests](../app/test/timed_test.dart) cover Manila midnight, the exact late and closing boundaries, duplicates, rates and reports. The [phone test](../app/test/mobile_flows_test.dart) opens the time picker, toggles the cutoff and saves a session with mail disabled.
+
+The [database test](../supabase/tests/acceptance.sql) exercises timer closure, a queued scan, a correction, email preference, issuer access, no duplicate claims and reopening. The [sender test](../tools/test-absence.js) runs with simulated Google services. It checks trigger replacement, single-address validation, exhausted quota, sending errors, wrong-account denial and preservation of the Drive job. No student email is needed to run these tests.
+
+Migration 004 adds one protected table and one admin-only RPC. The hosted project has 18 protected tables. The timer job executes every minute. See [sender setup](absence-emails.md) for the separate Google authorization and operational checks.
+
+## Original project checks on December 18, 2026
 
 All three migrations were applied to the Attendify project in the Singapore region. Supabase Auth confirmed the administrator's email and the class was provisioned once. The initial roster, subjects and meetings were empty. The first user sign-in and a device sync were observed. Public signup is disabled. The classes endpoint returned HTTP 401 without an authenticated session. All 17 application tables had RLS enabled, no anonymous reads or direct authenticated writes. The four public RPC functions denied anonymous execution.
 
@@ -86,4 +94,4 @@ The [download tests](../app/tool/verify_downloads_test.dart) check the filenames
 
 ## Packaged checksums
 
-The [release manifest](https://github.com/gabacjovan6-ux/Attendify/releases/download/v0.3.1/SHA256SUMS.txt) covers the downloadable release assets. Rebuilding can produce different bytes.
+The [release manifest](https://github.com/gabacjovan6-ux/Attendify/releases/download/v0.4.0/SHA256SUMS.txt) covers the downloadable release assets. Rebuilding can produce different bytes.

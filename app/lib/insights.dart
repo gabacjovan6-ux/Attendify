@@ -66,6 +66,7 @@ extension _Insights on _Desk {
               {
                 'name': b.person(id)['name'],
                 'time': s['marks'][id]['recorded_at'],
+                'status': s['marks'][id]['status'],
                 'code': b.subject(s['subject_id'])['code'],
               },
       ];
@@ -93,7 +94,7 @@ extension _Insights on _Desk {
                   contentPadding: EdgeInsets.zero,
                   title: Text(s['name']),
                   subtitle: hint('${s["code"]} · ${clock(s["time"])}'),
-                  trailing: badge('Present'),
+                  trailing: badge(s['status']),
                 ),
             ];
     }
@@ -481,7 +482,7 @@ extension _Insights on _Desk {
               contentPadding: EdgeInsets.zero,
               title: const Text('Include excused in rate'),
               subtitle: hint(
-                'Count excused meetings in the total used to calculate the percentage.',
+                'Late counts as attended. Include excused meetings in the denominator.',
               ),
               value: include,
               onChanged: (v) => update(() => include = v),
@@ -518,6 +519,7 @@ extension _Insights on _Desk {
                   children: [
                     for (final (j, n) in [
                       t.present,
+                      t.lateCount,
                       t.absent,
                       t.excused,
                     ].indexed)
@@ -528,6 +530,7 @@ extension _Insights on _Desk {
                             height: 10,
                             color: const [
                               Color(0xff389c81),
+                              Color(0xffdfb041),
                               Color(0xffe89961),
                               Color(0xff9c8cd4),
                             ][j],
@@ -540,6 +543,7 @@ extension _Insights on _Desk {
               children: [
                 for (final (j, label) in [
                   'Present',
+                  'Late',
                   'Absent',
                   'Excused',
                 ].indexed)
@@ -552,13 +556,13 @@ extension _Insights on _Desk {
                           horizontal: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: [green, peach, purple][j],
+                          color: [green, butter, peach, purple][j],
                           borderRadius: BorderRadius.circular(13),
                         ),
                         child: Column(
                           children: [
                             Text(
-                              '${[t.present, t.absent, t.excused][j]}',
+                              '${[t.present, t.lateCount, t.absent, t.excused][j]}',
                               style: const TextStyle(
                                 fontSize: 20,
                                 color: ink,
@@ -759,7 +763,13 @@ extension _Insights on _Desk {
             }),
           ),
           hint(
-            'Extract the ZIP and follow Instructions.txt. Downloads alone do not activate Drive. Check the schedule and sync results in Google Apps Script.',
+            'Extract the ZIP and follow Instructions.txt. Downloads alone do not activate Drive.',
+          ),
+          heading('Absence emails'),
+          hint(
+            b.settings['mail_ready'] == true
+                ? 'Google sender connected. Last check ${stamp(b.settings["mail_checked_at"])}. Enable notices when creating each session.'
+                : 'To email absent students, follow the optional Absences.gs instructions in the Drive setup ZIP. Only install once per class.',
           ),
           action(
             'Open Apps Script',

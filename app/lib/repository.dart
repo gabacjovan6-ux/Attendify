@@ -218,7 +218,7 @@ class Book extends ChangeNotifier {
           throw 'Server accepted the change. Refresh to download its result.';
         }
         if (result['duplicate'] == true) {
-          throw 'Already recorded as PRESENT. Original time ${clock(result["time"])}.';
+          throw 'Already recorded as ${(result['status'] ?? 'Present').toString().toUpperCase()}. Original time ${clock(result["time"])}.';
         }
       });
     }

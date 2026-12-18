@@ -75,6 +75,47 @@ void main() {
       expect(find.text('I agree'), findsNothing);
     },
   );
+  testWidgets('admin can choose late cutoff and disable notices on a phone', (
+    tester,
+  ) async {
+    // Keep the book's serialized write queue in the widget test clock.
+    b.dispose();
+    b = _DemoBook();
+    await b.start(polling: false);
+    b.settings['mail_ready'] = true;
+    await phone(tester);
+    await tap(tester, 'New session');
+    expect(find.text('Email absent students'), findsOneWidget);
+    final cutoff = find.textContaining('Late from').first;
+    await tester.ensureVisible(cutoff);
+    await tester.pumpAndSettle();
+    await tester.tap(cutoff);
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+    await tap(tester, 'OK');
+    await tap(tester, 'Mark late arrivals');
+    expect(find.textContaining('Late from'), findsNothing);
+    await tap(tester, 'Mark late arrivals');
+    await tap(tester, 'Email absent students');
+    await tap(tester, 'Create session');
+    final m = b.meetings.first;
+    expect(
+      m['timed'],
+      true,
+      reason: tester
+          .widgetList<Text>(find.byType(Text))
+          .map((w) => w.data)
+          .join(' '),
+    );
+    expect(m['email_absent'], false);
+    expect(
+      DateTime.parse(m['late_at'])
+          .difference(DateTime.parse(m['start_at']))
+          .inMinutes,
+      15,
+    );
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('individual report search, filter reset and download menu', (
     tester,
   ) async {

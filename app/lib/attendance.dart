@@ -12,6 +12,13 @@ extension _Attendance on _Desk {
     var time = TimeOfDay(hour: date.hour, minute: date.minute);
     int length = 90;
     bool open = true;
+    int? grace = 15;
+    final mailReady = b.settings['mail_ready'] == true;
+    bool notify = mailReady;
+    DateTime startTime() =>
+        DateTime.utc(date.year, date.month, date.day, time.hour, time.minute);
+    TimeOfDay atMinute(int offset) =>
+        TimeOfDay.fromDateTime(startTime().add(Duration(minutes: offset)));
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
@@ -53,10 +60,80 @@ extension _Attendance on _Desk {
                   if (value != null) set(() => time = value);
                 }),
               ]),
-              choice('Duration', '$length', {
-                for (final n in [30, 45, 60, 75, 90, 120, 150, 180, 240])
-                  '$n': '$n minutes',
-              }, (v) => set(() => length = int.parse(v))),
+              choice(
+                'Duration',
+                '$length',
+                {
+                  for (final n in [30, 45, 60, 75, 90, 120, 150, 180, 240])
+                    '$n': '$n minutes',
+                },
+                (v) => set(() {
+                  length = int.parse(v);
+                  if (grace != null && grace! >= length) grace = length - 1;
+                }),
+              ),
+              hint(
+                'Attendance closes automatically at ${atMinute(length).format(c)} PHT.',
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Mark late arrivals'),
+                value: grace != null,
+                onChanged: (v) => set(() => grace = v ? 15 : null),
+              ),
+              if (grace != null) ...[
+                action(
+                  'Late from ${atMinute(grace!).format(c)}',
+                  'clock-3',
+                  () async {
+                    final picked = await showTimePicker(
+                      context: c,
+                      initialTime: atMinute(grace!),
+                      helpText: 'First minute counted as late (Manila)',
+                    );
+                    if (picked == null || !c.mounted) return;
+                    final delta =
+                        (picked.hour * 60 +
+                            picked.minute -
+                            time.hour * 60 -
+                            time.minute) %
+                        1440;
+                    if (delta >= length) {
+                      await showDialog<void>(
+                        context: c,
+                        builder: (dialog) => AlertDialog(
+                          title: const Text('Outside attendance hours'),
+                          content: const Text(
+                            'Pick a time from the session start until just before closing.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dialog),
+                              child: const Text('OK'),
+                            ),
+                          ],
+                        ),
+                      );
+                      return;
+                    }
+                    set(() => grace = delta);
+                  },
+                ),
+                hint(
+                  'Scans from this time count as Late and are included in attendance.',
+                ),
+              ],
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Email absent students'),
+                subtitle: hint(
+                  mailReady
+                      ? 'Personal email first, otherwise institutional. Sync offline scans within 5 minutes of closing.'
+                      : 'Set up absence emails in Administrator settings, then refresh the class.',
+                ),
+                value: notify,
+                onChanged: mailReady ? (v) => set(() => notify = v) : null,
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Open immediately'),
@@ -85,18 +162,18 @@ extension _Attendance on _Desk {
     );
     if (ok != true) return;
     final sub = b.subject(id);
-    final start = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
+    final start = startTime();
+    if (open && !start.add(Duration(minutes: length)).isAfter(manila(now()))) {
+      throw 'The attendance window has ended. Choose a later time.';
+    }
     final data = meetingData(
       {...sub, 'roster': b.activeRoster(sub)},
       start,
       start.add(Duration(minutes: length)),
       open,
+      timed: true,
+      lateMinutes: grace,
+      emailAbsent: notify,
     );
     await b.act('session', data);
     go(3, meeting: data['id']);
@@ -275,7 +352,7 @@ extension _Attendance on _Desk {
             () => guard(() async {
               if (await confirm(
                 'Close session?',
-                '${t.waiting} unscanned students will be marked absent. ${t.present} present and ${t.excused} excused stay unchanged.',
+                '${t.waiting} unscanned students will be marked absent. ${t.present} present, ${t.lateCount} late and ${t.excused} excused stay unchanged.',
                 ok: 'Close session',
               )) {
                 await b.act('close', command(s));
@@ -300,9 +377,22 @@ extension _Attendance on _Desk {
             }),
           ),
       ]),
+      if (s['timed'] == true)
+        hint(
+          [
+            if (s['late_at'] != null) 'Late from ${clock(s["late_at"])} PHT',
+            if (s['generation'] == 1 && s['status'] != 'Closed')
+              'Auto-close at ${clock(s["end_at"])} PHT',
+            if (s['generation'] != 1 && s['status'] == 'Open')
+              'Reopened for corrections. Close manually.',
+            if (s['email_absent'] == true)
+              'Absence emails enabled · 5 minutes for sync after end time',
+          ].join(' · '),
+        ),
       if (!scheduled)
         flow([
           chip('${t.present} present', green),
+          chip('${t.lateCount} late', butter),
           chip('${t.waiting} unscanned'),
           chip('${t.absent} absent', peach),
           chip('${t.excused} excused', purple),
@@ -331,7 +421,7 @@ extension _Attendance on _Desk {
                 contentPadding: EdgeInsets.zero,
                 title: Text(b.person(id)['name']),
                 subtitle: hint(
-                  '${b.person(id)["number"]}${s["marks"][id] == null ? "" : " · ${clock(s['marks'][id]['recorded_at'])}"}',
+                  '${s["notices"]?[id] == null ? "" : "Email ${s["notices"][id]} · "}${b.person(id)["number"]}${s["marks"][id] == null ? "" : " · ${clock(s['marks'][id]['recorded_at'])}"}',
                 ),
                 trailing: scheduled
                     ? null
@@ -388,7 +478,7 @@ class _ScanState extends State<ScanPage> {
       });
       final mark = b.meeting(widget.id)['marks'][pid];
       result =
-          'PRESENT · ${p["name"]} · ${p["number"]}\n${b.subject(s["subject_id"])["name"]} · ${stamp(mark["recorded_at"])}\n${b.demo
+          '${mark["status"].toString().toUpperCase()} · ${p["name"]} · ${p["number"]}\n${b.subject(s["subject_id"])["name"]} · ${stamp(mark["recorded_at"])}\n${b.demo
               ? "Saved in demo"
               : b.queue.isEmpty
               ? "Synced"
@@ -444,7 +534,8 @@ class _ScanState extends State<ScanPage> {
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: stack([
                     flow([
-                      heading('${t.present} / ${t.total} present'),
+                      heading('${t.attended} / ${t.total} attended'),
+                      chip('${t.lateCount} late', butter),
                       chip('${t.waiting} left'),
                       badge(s['status']),
                     ]),
@@ -543,7 +634,9 @@ class _ScanState extends State<ScanPage> {
                     for (final i in latest)
                       ListTile(
                         title: Text(b.person(i)['name']),
-                        subtitle: Text(b.person(i)['number']),
+                        subtitle: Text(
+                          '${b.person(i)["number"]} · ${s["marks"][i]["status"]}',
+                        ),
                         trailing: Text(clock(s['marks'][i]['recorded_at'])),
                       ),
                   ]),

@@ -136,6 +136,7 @@ Widget badge(String text) => chip(text, switch (text) {
   'Open' || 'Present' => green,
   'Absent' || 'Archived' => peach,
   'Excused' => purple,
+  'Late' => butter,
   'Unscanned' || 'Closed' => line,
   _ => powder,
 });
