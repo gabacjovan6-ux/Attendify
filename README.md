@@ -27,6 +27,10 @@ Philippine time (Asia/Manila, UTC+8) ang attendance day, dashboard at reports. S
 | Web | Nasa browser session ang login. Mag-sign out sa shared PC. |
 | Google Drive | Ang authorized Apps Script ay gumagawa ng private `Attendify-class.json` tuwing 15 minuto. One-way ang kopya. Hindi ini-import ang edits mula sa Drive. |
 
+## Pag-update ng web app
+
+Nakakonekta ang `main` sa [Vercel project](https://vercel.com/saneo2/attendify). Pagkatapos mag-edit ng Dart, patakbuhin ang [web build at staging commands](docs/deployment.md#web-deployment-on-vercel), isama ang updated na `site/` sa commit, at i-push sa `main`. Tingnan ang [live version](https://attendify-eight-roan.vercel.app/version.json) pagkatapos ng deployment. Pareho ang production URL sa bawat update.
+
 ## Para sa developers
 
 - [Vercel deployment at Android signing](docs/deployment.md) · [Windows at VS Code](docs/windows.md) · [Verification](docs/validation.md)

@@ -2,7 +2,9 @@
 
 The December 18 internal builds use the same hosted Supabase project. The project URL and publishable key are embedded. Public sign-ups are disabled. The administrator has a confirmed email and an assigned class. Google and password login are enabled. The app checks the Google provider when it opens. Keep the downloaded OAuth JSON outside the workspace and deployment files. Scheduled Drive copies require separate authorization.
 
-| File in deliverables | Use |
+The [public release](https://github.com/gabacjovan6-ux/Attendify/releases/tag/v0.3.1) includes the Android APK, web ZIP, fictional sample cards and checksums. The [SQL template](../deliverables/Attendify-database.sql) is in the repository. The full deployment ZIP is generated locally by the packaging script.
+
+| Local build output | Use |
 | --- | --- |
 | `Attendify.apk` | Android release-mode build signed with the local SDK debug certificate for internal installation. Compatible with the previous local test signature. |
 | `Attendify-web.zip` | Compiled Flutter web release. Serve the contents from an approved HTTPS root or use the Windows launcher locally. |
@@ -43,9 +45,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\attendify.
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\stage-web.ps1
 ```
 
-3. Check the changes, commit the updated `site/` with the source and push to `main`. With the [GitHub integration](https://vercel.com/docs/deployments/git/vercel-for-github) enabled, Vercel deploys pushes to the production branch. Editing Dart alone leaves the published build unchanged.
+3. Check the changes, commit the updated `site/` with the source and push to `main`. The [Vercel project](https://vercel.com/saneo2/attendify) is linked to [gabacjovan6-ux/Attendify](https://github.com/gabacjovan6-ux/Attendify) through the [GitHub integration](https://vercel.com/docs/deployments/git/vercel-for-github). Vercel deploys pushes to the production branch. Editing Dart alone leaves the published build unchanged.
 4. For manual deployment, log into the [Vercel CLI](https://vercel.com/docs/cli/deploy) and run `vercel deploy . --project attendify --prod --scope saneo2` from the repository root as the owner. To import a fork, select the repository root, framework **Other**, output directory **site** and no custom install or build command.
-5. Confirm the production URL loads over HTTPS. Check `/version.json`, sign-in, camera permissions and downloads. Review the deployment in Vercel before sharing the URL.
+5. Confirm the production URL loads over HTTPS. Check `/version.json`, sign-in, camera permissions and downloads. Compare the Git commit in Vercel with the latest commit on `main`. Always share the [stable production URL](https://attendify-eight-roan.vercel.app/) for Google sign-in. Temporary deployment addresses are outside the Supabase redirect list.
 
 ## Login and Drive after a domain change
 
