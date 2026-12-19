@@ -1,16 +1,9 @@
-# Publish the connected build only. Vercel serves site/ without a Flutter SDK.
+# Stage the local-only web build. Vercel serves site/ without a Flutter SDK.
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
 $source=Join-Path $root 'app\build\web'
 $target=Join-Path $root 'site'
-$config=Get-Content -LiteralPath "$env:LOCALAPPDATA\Attendify\cloud.json" -Raw | ConvertFrom-Json
-$url=$config.SUPABASE_URL
-$key=$config.SUPABASE_PUBLISHABLE_KEY
-if ($url -notmatch '^https://[a-z0-9-]+\.supabase\.co$' -or $key -notmatch '^sb_publishable_[A-Za-z0-9_-]{12,256}$') {
-  throw 'Expected public Supabase settings.'
-}
 $client=[IO.File]::ReadAllText("$source\main.dart.js")
-if (!$client.Contains($url) -or !$client.Contains($key)) { throw 'Rebuild web with -Cloud for the correct project.' }
 if ($client -match 'sb_secret_[\w-]{12,}|sbp_[a-f0-9]{36,}|GOCSPX-[\w-]{12,}|-----BEGIN (RSA )?PRIVATE KEY') {
   throw 'Unexpected credential in web client.'
 }

@@ -8,31 +8,23 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:url_launcher/url_launcher.dart' show launchUrl;
 
 import 'package:image/image.dart' as im;
 
 import 'domain.dart';
-import 'project.dart';
-import 'drive.dart';
 import 'repository.dart';
 import 'exports.dart';
 import 'vault.dart';
 import 'storage_native.dart' if (dart.library.js_interop) 'storage_web.dart';
 export 'id_card.dart' show cardImage;
 part 'launch.dart';
-part 'connection.dart';
 part 'workspace.dart';
 part 'mobile.dart';
 part 'registry.dart';
 part 'attendance.dart';
 part 'insights.dart';
 
-const projectUrl = String.fromEnvironment('SUPABASE_URL');
-const projectKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
-const fixedProject = projectUrl != '' || projectKey != '';
 const deep = Color(0xff365777),
     ink = Color(0xff263445),
     powder = Color(0xffdcebfa),
@@ -55,7 +47,7 @@ const icons = [
   'chart-no-axes-combined',
   'file-spreadsheet',
   'settings',
-  'cloud-upload',
+  'database',
   'history',
 ];
 const names = [
@@ -67,7 +59,7 @@ const names = [
   'Analytics',
   'Reports',
   'Settings',
-  'Synchronization',
+  'Local data',
   'Activity history',
 ];
 const subIcons = ['database', 'network', 'globe', 'braces', 'layers'];
@@ -486,337 +478,6 @@ class _AttendifyState extends State<Attendify> {
           setState(() => dark = !dark);
           writeSecret('theme', dark ? 'dark' : 'light');
         },
-      ),
-    );
-  }
-}
-
-class Gate extends StatefulWidget {
-  final VoidCallback toggle;
-  final Project project;
-  final Future<bool>? googleProvider;
-  final Future<void> Function()? disconnect;
-  const Gate({
-    super.key,
-    required this.toggle,
-    required this.project,
-    this.googleProvider,
-    this.disconnect,
-  });
-  @override
-  State<Gate> createState() => _GateState();
-}
-
-class _GateState extends State<Gate> {
-  Book? book;
-  StreamSubscription<AuthState>? subscription;
-  bool openingGoogle = false;
-  bool googleEnabled = false, showPassword = false;
-  bool busy = true;
-  String error = '';
-  final email = TextEditingController(), password = TextEditingController();
-  List<RowData> classes = [];
-  @override
-  void initState() {
-    super.initState();
-    subscription = Supabase.instance.client.auth.onAuthStateChange.listen(
-      (state) {
-        if (!mounted) return;
-        if (state.event == AuthChangeEvent.signedOut) {
-          _clear();
-        } else if (state.event == AuthChangeEvent.signedIn &&
-            !busy &&
-            state.session != null &&
-            book == null) {
-          unawaited(load());
-        }
-      },
-      onError: (Object _) {
-        if (mounted && book == null) {
-          setState(
-            () =>
-                error = 'Sign-in could not finish. Try again from this device.',
-          );
-        }
-      },
-    );
-    unawaited(checkProvider());
-    unawaited(load());
-  }
-
-  Future<void> checkProvider() async {
-    try {
-      final enabled = await (widget.googleProvider ?? widget.project.verify());
-      if (mounted) setState(() => googleEnabled = enabled);
-    } catch (_) {
-      // A public provider check must never block offline access or password login.
-    }
-  }
-
-  @override
-  void dispose() {
-    subscription?.cancel();
-    book?.dispose();
-    email.dispose();
-    password.dispose();
-    super.dispose();
-  }
-
-  void _clear() {
-    book?.dispose();
-    book = null;
-    password.clear();
-    email.clear();
-    showPassword = false;
-    classes = [];
-    error = '';
-    if (mounted) setState(() {});
-  }
-
-  Future<void> google() async {
-    if (openingGoogle || busy) return;
-    setState(() {
-      openingGoogle = true;
-      error = '';
-    });
-    password.clear();
-    try {
-      final opened = await Supabase.instance.client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: kIsWeb
-            ? '${Uri.base.origin}${Uri.base.path}'
-            : androidCallback,
-        queryParams: const {'prompt': 'select_account'},
-      );
-      if (!opened) throw 'Open a browser to continue with Google.';
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => error = 'Google sign-in could not start. Check the browser and Google provider settings.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => openingGoogle = false);
-    }
-  }
-
-  bool _accessDenied(Object e) {
-    if (e is PostgrestException) {
-      return e.code == 'P0001' || e.code == '42501';
-    }
-    final text = message(e);
-    return text.contains('Administrator access required') ||
-        text.contains('Reauthorize device');
-  }
-
-  Future<void> _forceSignOut() async {
-    final owner = widget.project.ref;
-    try {
-      await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
-    } catch (_) {
-      await DeviceSession(owner).clear();
-    }
-    if (mounted) _clear();
-  }
-
-  Future<void> load({String? selected, bool signIn = false}) async {
-    if (busy && signIn) return;
-    setState(() {
-      busy = true;
-      error = '';
-    });
-    try {
-      final client = Supabase.instance.client;
-      if (signIn) {
-        if (password.text.isEmpty) throw 'Enter your Attendify password.';
-        await client.auth.signInWithPassword(
-          email: loginEmail(email.text),
-          password: password.text,
-        );
-        if (mounted) {
-          password.clear();
-          showPassword = false;
-        }
-      }
-      final uid = client.auth.currentUser?.id;
-      if (uid == null) return;
-      final owner = '${widget.project.ref}.$uid';
-      final previous = await readSecret('last.$owner');
-      String? id = selected;
-      if (id == null) {
-        try {
-          classes = rows(
-            await client
-                .rpc('attendify_classes')
-                .timeout(const Duration(seconds: 10)),
-          );
-          if (classes.length == 1) id = classes.first['id'];
-          if (classes.isEmpty) {
-            throw 'This account has no assigned class. Ask the project owner to approve your verified email using provision-admin.sql.';
-          }
-        } catch (e) {
-          if (_accessDenied(e)) {
-            await _forceSignOut();
-            error = message(e);
-            return;
-          }
-          if (e is String ||
-              e is PostgrestException ||
-              e is AuthException ||
-              kIsWeb ||
-              previous == null) {
-            rethrow;
-          }
-          id = previous;
-        }
-      }
-      if (id == null || !mounted || client.auth.currentUser?.id != uid) return;
-      final b = Book('$owner.$id', Cloud(id));
-      try {
-        await b.start();
-        await writeSecret('last.$owner', id);
-        if (!mounted || client.auth.currentUser?.id != uid) {
-          b.dispose();
-          return;
-        }
-        book = b;
-      } catch (e) {
-        b.dispose();
-        if (_accessDenied(e)) {
-          await _forceSignOut();
-          error = message(e);
-          return;
-        }
-        rethrow;
-      }
-    } catch (e) {
-      if (_accessDenied(e) && Supabase.instance.client.auth.currentUser != null) {
-        await _forceSignOut();
-      }
-      error = message(e);
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> signOut() async {
-    if (book != null && book!.queue.isNotEmpty && !book!.locked) {
-      throw 'Please back up and synchronize pending records before signing out.';
-    }
-    final owner = widget.project.ref;
-    try {
-      await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
-    } catch (_) {
-      await DeviceSession(owner).clear();
-    }
-    if (mounted) _clear();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (busy) {
-      return const LoadingHome();
-    }
-    if (book != null) {
-      return Workspace(
-        book: book!,
-        project: widget.project,
-        googleEnabled: googleEnabled,
-        toggle: widget.toggle,
-        logout: () => guard(signOut),
-      );
-    }
-    final user = Supabase.instance.client.auth.currentUser;
-    final signed = user != null;
-    return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
-            child: panel(
-              stack([
-                Align(alignment: Alignment.centerLeft, child: brand()),
-                heading(
-                  signed ? 'Choose your class' : 'Administrator sign in',
-                  23,
-                ),
-                hint(
-                  signed
-                      ? user.email ?? 'Signed in'
-                      : 'Only assigned administrators can open a class.',
-                ),
-                if (error.isNotEmpty)
-                  Text(
-                    error,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                if (signed) ...[
-                  for (final c in classes)
-                    action(
-                      c['title'],
-                      'book-open',
-                      () => load(selected: c['id']),
-                    ),
-                  action('Refresh classes', 'refresh-cw', load),
-                  action('Sign out', 'log-out', () => guard(signOut)),
-                ] else ...[
-                  TextField(
-                    controller: email,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    autofillHints: const [AutofillHints.username],
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Gmail username or email',
-                    ),
-                  ),
-                  TextField(
-                    controller: password,
-                    obscureText: !showPassword,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    autofillHints: const [AutofillHints.password],
-                    decoration: InputDecoration(
-                      labelText: 'Attendify password',
-                      suffixIcon: tool(
-                        'eye',
-                        showPassword ? 'Hide password' : 'Show password',
-                        () => setState(() => showPassword = !showPassword),
-                      ),
-                    ),
-                    onSubmitted: (_) => load(signIn: true),
-                  ),
-                  hint(
-                    'Use the part before @gmail.com or your full registered email. Never enter your Google password here.',
-                  ),
-                  action(
-                    'Sign in with password',
-                    'lock-keyhole',
-                    openingGoogle ? null : () => load(signIn: true),
-                    primary: true,
-                  ),
-                  if (googleEnabled) ...[
-                    const Divider(),
-                    action(
-                      'Continue with Google',
-                      'circle-user',
-                      openingGoogle ? null : google,
-                    ),
-                  ],
-                ],
-                Center(child: hint('Workspace · ${widget.project.ref}')),
-                if (!signed && widget.disconnect != null)
-                  TextButton(
-                    onPressed: () => guard(widget.disconnect!),
-                    child: const Text('Change workspace'),
-                  ),
-              ]),
-            ),
-          ),
-        ),
       ),
     );
   }

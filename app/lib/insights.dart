@@ -215,7 +215,6 @@ extension _Insights on _Desk {
     if (format == null || !mounted) return;
     update(() => reportBusy = true);
     try {
-      if (b.queue.isNotEmpty) throw 'Synchronize pending changes first.';
       await b.act('export', {'type': '${r.type} · $format'});
       final name =
           'attendify-${r.type.toLowerCase().replaceAll(" ", "-")}-${today()}';
@@ -286,9 +285,6 @@ extension _Insights on _Desk {
     String? issue;
     if (filtered.isEmpty) {
       issue = 'No closed meetings match these filters.';
-    } else if (b.queue.isNotEmpty) {
-      issue =
-          'Provisional totals. Synchronize pending attendance before export.';
     } else if (report) {
       issue = switch (reportType) {
         'Individual student' when personFilter == '' => 'Choose one student.',
@@ -644,13 +640,11 @@ extension _Insights on _Desk {
       final json = await readBackup(data!, password);
       if (await confirm(
         'Restore these records?',
-        b.demo
-            ? 'Replace the fictional workspace? A rollback snapshot is retained.'
-            : 'Recover the same account’s pending queue and refresh accepted data from the server.',
+        'Replace the records stored on this device? A rollback snapshot is retained.',
       )) {
         await b.restore(json);
         go(0);
-        say('Restore completed. Check synchronization.');
+        say('Restore completed.');
       }
     } else {
       final bytes = await protectBackup(b.backup(), password);
@@ -709,7 +703,7 @@ extension _Insights on _Desk {
         stack([
           heading('Device and data'),
           action('Switch theme', 'monitor', widget.toggle),
-          action('Synchronization', 'cloud-upload', () => go(8)),
+          action('Local data', 'database', () => go(8)),
           action('Activity history', 'history', () => go(9)),
           action('Export attendance', 'file-down', () => go(6)),
           action(
@@ -717,13 +711,12 @@ extension _Insights on _Desk {
             'lock-keyhole',
             () => guard(() => backup(false)),
           ),
-          if (!kIsWeb || b.demo)
-            action(
-              'Restore backup',
-              'rotate-ccw',
-              () => guard(() => backup(true)),
-            ),
-          if (b.demo && b.box['rollback'] != null)
+          action(
+            'Restore backup',
+            'rotate-ccw',
+            () => guard(() => backup(true)),
+          ),
+          if (b.box['rollback'] != null)
             action(
               'Undo restore',
               'history',
@@ -734,66 +727,9 @@ extension _Insights on _Desk {
                 go(0);
               }),
             ),
-          if (!b.demo) action('Sign out', 'log-out', widget.logout),
         ]),
       ),
     ),
-    if (!b.demo && widget.project != null && !widget.googleEnabled)
-      panel(
-        stack([
-          heading('Google Drive'),
-          hint(
-            'Drive sync is off. Web and Android sync through Supabase. To set up the optional Drive copy, enable Google sign-in in Supabase and reopen Attendify online.',
-          ),
-        ]),
-      ),
-    if (!b.demo && widget.project != null && widget.googleEnabled)
-      panel(
-        stack([
-          heading('Google Drive'),
-          hint(
-            'The phone and dashboard sync through Supabase. To keep an additional copy in Drive, one class administrator can install a 15-minute schedule in their Google account.',
-          ),
-          hint(
-            'The private folder contains a readable copy of student names, IDs, institutional emails, subjects and attendance. Only enable this with school approval.',
-          ),
-          action(
-            'Download Drive setup',
-            'cloud-upload',
-            () => guard(() async {
-              final user = Supabase.instance.client.auth.currentUser;
-              if (user == null || b.locked || !b.online) {
-                throw 'Sign in and synchronize online first.';
-              }
-              final id = (b.remote! as Cloud).id;
-              final bytes = await driveSetup(widget.project!, id, user.id);
-              await download(
-                'Attendify-Drive-${id.substring(0, 8)}.zip',
-                bytes,
-                'application/zip',
-              );
-            }),
-          ),
-          hint(
-            'Extract the ZIP and follow Instructions.txt. Downloads alone do not activate Drive.',
-          ),
-          heading('Absence emails'),
-          hint(
-            b.settings['mail_ready'] == true
-                ? 'Google sender connected. Last check ${stamp(b.settings["mail_checked_at"])}. Enable notices when creating each session.'
-                : 'To email absent students, follow the optional Absences.gs instructions in the Drive setup ZIP. Only install once per class.',
-          ),
-          action(
-            'Open Apps Script',
-            'file-text',
-            () => guard(() async {
-              if (!await launchUrl(Uri.parse('https://script.google.com/'))) {
-                throw 'Open script.google.com in your browser.';
-              }
-            }),
-          ),
-        ]),
-      ),
     panel(
       stack([
         heading('Security and privacy'),
@@ -812,24 +748,21 @@ extension _Insights on _Desk {
             () => guard(() => _cameraBridge.invokeMethod<void>('openSettings')),
           ),
         hint(
-          b.demo
-              ? 'This local demo has no sign-in. Use fictional data only. A browser reset can remove it.'
-              : 'Authorized administrators only. Use a screen lock, protect downloaded cards and reports, and synchronize before changing accounts.',
+          'Records stay on this device only. There is no sign-in, cloud sync or external copy. Use a screen lock and protect downloaded cards, reports and backups.',
         ),
-        if (b.demo)
-          action(
-            'Reset fictional class',
-            'rotate-ccw',
-            () => guard(() async {
-              if (await confirm(
-                'Reset demo?',
-                'All local demo edits will be replaced with fictional data.',
-              )) {
-                await b.persist({...b.box, 'db': sampleClass()});
-                go(0);
-              }
-            }),
-          ),
+        action(
+          'Reset local class',
+          'rotate-ccw',
+          () => guard(() async {
+            if (await confirm(
+              'Reset local class?',
+              'All local edits will be replaced with the sample class. Make a backup first if you need to keep them.',
+            )) {
+              await b.persist({...b.box, 'db': sampleClass()});
+              go(0);
+            }
+          }),
+        ),
         TextButton(
           onPressed: () =>
               showLicensePage(context: context, applicationName: 'attendify.'),
@@ -839,76 +772,41 @@ extension _Insights on _Desk {
     ),
   ]);
   Widget syncPage() => stack([
-    title(
-      'Synchronization',
-      b.demo
-          ? 'Local fictional class · No cloud connection'
-          : b.online
-          ? 'Connected to Supabase'
-          : 'Offline or waiting for connection',
-      [],
-    ),
+    title('Local data', 'Records stay on this device', []),
     panel(
       stack([
-        flow([
-          chip('${b.queue.length} pending'),
-          chip('${b.box["synced"]} synced', green),
-          chip('${b.box["failed"] ?? 0} failed', peach),
-        ]),
-        hint('Last synchronization · ${stamp(b.box["last"])}'),
-        if (b.warning != null) Text(b.warning!),
-        if (!b.demo)
+        heading('Where records are stored'),
+        hint(
+          'Attendify keeps the class, students, subjects, attendance and settings only on this device. Android uses the app’s private encrypted storage; the web build uses this browser’s local storage. Nothing is uploaded or synchronized.',
+        ),
+        hint(
+          'Clearing app data, browser storage or this device removes the records. Use Encrypted backup in Settings to keep a portable copy.',
+        ),
+        action(
+          'Encrypted backup',
+          'lock-keyhole',
+          () => guard(() => backup(false)),
+          primary: true,
+        ),
+        action(
+          'Restore backup',
+          'rotate-ccw',
+          () => guard(() => backup(true)),
+        ),
+        if (b.box['rollback'] != null)
           action(
-            b.working ? 'Synchronizing…' : 'Synchronize now',
-            'refresh-cw',
-            b.working ? null : () => guard(b.sync),
-            primary: true,
-          ),
-        if (b.conflict) ...[
-          heading('Review required'),
-          Text(b.box['conflict']),
-          action(
-            'Compare server decision',
-            'eye',
+            'Undo restore',
+            'history',
             () => guard(() async {
-              final remote = await b.remote!.snapshot(b.device);
-              final e = b.queue.first, d = e['data'];
-              final r = rows(remote['sessions'])
-                  .where((s) => s['id'] == d['id'])
-                  .firstOrNull;
-              final formData = await form(
-                'Resolve queued changes',
-                ['reason'],
-                help:
-                    'Phone · ${e["kind"]} ${d["status"] ?? ""} at ${stamp(e["at"])}\nServer · ${r?["status"] ?? "Meeting missing"} ${r?["marks"]?[d["student_id"]]?["status"] ?? ""}\nAccepting the server archives ALL ${b.queue.length} pending commands locally. Review and re-enter valid corrections from the archived list.',
-                submit: 'Archive queue and accept server',
-              );
-              if (formData != null) await b.resolve(formData['reason']);
+              final next = clone(b.box);
+              next['db'] = next.remove('rollback');
+              await b.persist(next);
+              go(0);
             }),
           ),
-        ],
-        heading('Pending changes'),
-        if (b.queue.isEmpty) hint('No changes waiting.'),
-        for (final e in b.queue) eventLine(e),
-        for (final review in b.box['reviews']) ...[
-          heading('Archived proposals · ${stamp(review["at"])}'),
-          hint(review['reason']),
-          for (final e in rows(review['events'])) eventLine(e),
-        ],
-        heading('Sync history'),
-        for (final e in b.history.take(100))
-          hint('${stamp(e["at"])} · ${e["result"]}'),
       ]),
     ),
   ]);
-  Widget eventLine(RowData e) {
-    final d = e['data'];
-    final id = d['student_id'];
-    final p = b.people.where((p) => p['id'] == id).firstOrNull;
-    return hint(
-      '${stamp(e["at"])} · ${e["kind"]} ${p?["name"] ?? ""} ${d["status"] ?? ""} ${d["reason"] ?? ""} · Meeting ${d["id"]}',
-    );
-  }
 }
 
 class TrendPainter extends CustomPainter {

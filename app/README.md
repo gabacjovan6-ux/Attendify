@@ -1,7 +1,7 @@
 # Attendify Flutter client
 
-Open the [Windows setup and build guide](../docs/windows.md) from the project root. See the [first run guide](../README.md) for initial workspace setup and [cloud setup](../docs/cloud.md) for shared attendance.
+Open the [Windows setup and build guide](../docs/windows.md) from the project root. See the [first run guide](../README.md) for usage.
 
-The entry point is `lib/main.dart`. The workspace and its panels live in `workspace.dart`, `registry.dart`, `attendance.dart` and `insights.dart`. Business rules are in `domain.dart`. The sync queue and Supabase RPC adapter live in `repository.dart`. The storage adapters select native SQLite or browser storage. See `vault.dart` for encryption and `exports.dart` for report formats.
+The entry point is `lib/main.dart`. The workspace and its panels live in `workspace.dart`, `registry.dart`, `attendance.dart` and `insights.dart`. Business rules are in `domain.dart`. `repository.dart` applies every change to a local snapshot; `launch.dart` starts the app directly from that snapshot. The storage adapters select native encrypted SQLite on Android or browser IndexedDB (with a localStorage fallback) on web. See `vault.dart` for encryption and `exports.dart` for report formats.
 
-The normal entry point requires a verified Supabase connection and an assigned admin. See `connection.dart` and `project.dart` for setup, `launch.dart` for PKCE, and `drive.dart` for per-class Drive configuration. Offline fictional data is only used by test fixtures. Only a project URL and a publishable key belong in build-time configuration. Keep the lockfile and the bundled font and icon notices together with the source.
+This build is local-only: no sign-in, cloud sync, Google sign-in, Google Drive copy or absence-email setup. The class starts from sample data and can be edited and backed up on the device. Keep the lockfile and the bundled font and icon notices together with the source.

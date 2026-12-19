@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:attendify/domain.dart';
@@ -12,33 +11,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:archive/archive.dart';
 
 import '../tool/card_checks.dart';
-
-class Fake implements Remote {
-  RowData db = sampleClass();
-  final accepted = <String>{};
-  bool fail = false;
-  @override
-  Future<RowData> snapshot(String device) async => clone(db);
-  @override
-  Future<RowData> send(RowData event) async {
-    if (accepted.add(event['event'])) project(db, event);
-    if (fail) throw 'Lost reply';
-    return {'ok': true};
-  }
-
-  @override
-  Future<RowData> cards(List<String> ids) async => {};
-}
-
-class DelayedPull extends Fake {
-  Completer<RowData>? response;
-  @override
-  Future<RowData> snapshot(String device) {
-    final pending = response;
-    response = null;
-    return pending?.future ?? super.snapshot(device);
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -129,7 +101,7 @@ void main() {
   Future<String?> read(String owner) async => stored;
   setUp(() async {
     stored = null;
-    b = Book('demo', null, save: save, read: read);
+    b = Book('demo', save: save, read: read);
     await b.start(polling: false);
   });
   tearDown(() => b.dispose());
@@ -231,7 +203,6 @@ void main() {
   test('failed storage does not acknowledge a scan', () async {
     final broken = Book(
       'demo',
-      null,
       read: read,
       save: (_, data) async {
         if (data != stored) throw 'No space';
@@ -241,39 +212,22 @@ void main() {
     await expectLater(broken.act('scan', scan(24)), throwsA('No space'));
     expect(tally([broken.meeting(live()['id'])], live: true).present, 24);
   });
-  test(
-    'queue survives lost reply and process restart without replaying mark',
-    () async {
-      final server = Fake();
-      stored = null;
-      b = Book('u.c', server, save: save, read: read);
-      await b.start(polling: false);
-      server.fail = true;
-      final event = scan(24);
-      await b.act('scan', event);
-      while (b.working) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      expect(b.queue.length, 1);
-      expect(server.accepted.length, 1);
-      final at = live()['marks'][event['student_id']]['original_time'];
-      b.dispose();
-      server.fail = false;
-      b = Book('u.c', server, save: save, read: read);
-      await b.start(polling: false);
-      expect(b.queue, isEmpty);
-      expect(server.accepted.length, 1);
-      expect(live()['marks'][event['student_id']]['original_time'], at);
-      expect(b.box['synced'], 1);
-    },
-  );
+  test('local changes survive a process restart', () async {
+    final event = scan(24);
+    await b.act('scan', event);
+    final at = live()['marks'][event['student_id']]['original_time'];
+    b.dispose();
+    b = Book('demo', save: save, read: read);
+    await b.start(polling: false);
+    expect(live()['marks'][event['student_id']]['original_time'], at);
+  });
   test(
     'CSV preserves zeroes, rejects duplicates and protects spreadsheet text',
     () {
       final data = csvBytes([
         template,
-        ['Demo', '0001', 'IT', '2', 'A', 'a@example.test', ''],
-        ['Demo', '0001', 'IT', '2', 'A', 'b@example.test', ''],
+        ['Demo', '0001', 'IT', '2', 'A'],
+        ['Demo', '0001', 'IT', '2', 'A'],
       ]);
       final res = parseStudents(data, b.people);
       expect(res.people.single['number'], '0001');
@@ -342,20 +296,11 @@ void main() {
       }
     });
   });
-  test('a slow background refresh cannot undo a confirmed edit', () async {
-    final server = DelayedPull();
-    stored = null;
-    b.dispose();
-    b = Book('u.c', server, save: save, read: read);
-    await b.start(polling: false);
-    final old = clone(b.db);
-    final pending = Completer<RowData>();
-    server.response = pending;
-    final pull = b.sync();
-    await Future<void>.delayed(Duration.zero);
+  test('local settings edits are kept after restart', () async {
     await b.act('settings', {...b.settings, 'profile': 'Updated admin'});
-    pending.complete(old);
-    await pull;
+    b.dispose();
+    b = Book('demo', save: save, read: read);
+    await b.start(polling: false);
     expect(b.settings['profile'], 'Updated admin');
   });
   testWidgets('dashboard and roster adapt at phone and desktop widths', (
@@ -372,7 +317,6 @@ void main() {
             key: ValueKey(width),
             book: b,
             toggle: () {},
-            logout: () {},
           ),
         ),
       );
@@ -403,7 +347,6 @@ void main() {
             key: ValueKey(width),
             book: b,
             toggle: () {},
-            logout: () {},
           ),
         ),
       );

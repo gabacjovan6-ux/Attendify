@@ -1,3 +1,5 @@
+> **Historical only:** This describes the previous cloud-enabled build. The current app is local-only (device storage + browser IndexedDB); these setup steps and tools no longer apply.
+
 # I-connect ang Attendify sa bagong Supabase project
 
 [Unang gabay](../README.md) · [Windows](windows.md) · [Mga test](validation.md)

@@ -2,7 +2,8 @@ part of 'main.dart';
 
 const _cameraBridge = MethodChannel('attendify/camera');
 bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-const _policy = '2026-12-18.1';
+const _policy = '2026-12-18.2';
+const _owner = 'local';
 
 class LaunchFlow extends StatefulWidget {
   final VoidCallback toggle;
@@ -11,18 +12,23 @@ class LaunchFlow extends StatefulWidget {
   State<LaunchFlow> createState() => _LaunchFlowState();
 }
 
-enum _Stage { splash, setup, terms, camera, loading, workspace, error }
+enum _Stage { splash, terms, camera, loading, workspace, error }
 
 class _LaunchFlowState extends State<LaunchFlow> {
   var stage = _Stage.splash;
-  late Project project;
-  String get _noticeVersion => '$_policy|${project.url}';
   bool pressing = false;
   String problem = '';
+  Book? book;
   @override
   void initState() {
     super.initState();
     unawaited(start());
+  }
+
+  @override
+  void dispose() {
+    book?.dispose();
+    super.dispose();
   }
 
   void show(_Stage next) {
@@ -36,21 +42,15 @@ class _LaunchFlowState extends State<LaunchFlow> {
 
   Future<void> start() async {
     try {
-      final saved = fixedProject ? null : await readProject();
+      // Read storage first: an async gap keeps inherited-widget lookups out of
+      // initState, where MediaQuery is not available yet.
+      final seen = await readNotice();
       if (!mounted) return;
       if (stage == _Stage.splash && !MediaQuery.disableAnimationsOf(context)) {
         await Future<void>.delayed(const Duration(milliseconds: 1250));
       }
       if (!mounted) return;
-      if (!fixedProject && saved == null) {
-        show(_Stage.setup);
-        return;
-      }
-      project = fixedProject
-          ? Project(projectUrl, projectKey)
-          : Project.decode(saved!);
-      final seen = await readNotice();
-      if (seen == null || !seen.startsWith('$_noticeVersion|')) {
+      if (seen == null || !seen.startsWith('$_policy|')) {
         show(_Stage.terms);
         return;
       }
@@ -60,9 +60,8 @@ class _LaunchFlowState extends State<LaunchFlow> {
       }
       await open();
     } catch (e) {
-      problem = fixedProject
-          ? 'Check the configured Supabase URL and publishable key.'
-          : 'Unable to read your settings. Check available storage and try again.';
+      problem =
+          'Unable to read local settings. Check available storage and try again.';
       show(_Stage.error);
     }
   }
@@ -71,9 +70,7 @@ class _LaunchFlowState extends State<LaunchFlow> {
     if (pressing) return;
     setState(() => pressing = true);
     try {
-      await writeNotice(
-        '$_noticeVersion|${now()}|${_android ? "pending" : "done"}',
-      );
+      await writeNotice('$_policy|${now()}|${_android ? "pending" : "done"}');
       if (_android) {
         show(_Stage.camera);
       } else {
@@ -129,21 +126,17 @@ class _LaunchFlowState extends State<LaunchFlow> {
         })
           SvgAssetLoader('assets/icons/$icon.svg').loadBytes(null),
       ]);
-      final session = DeviceSession(project.ref);
-      await Supabase.initialize(
-        url: project.url,
-        publishableKey: project.key,
-        debug: false,
-        authOptions: FlutterAuthClientOptions(
-          authFlowType: AuthFlowType.pkce,
-          localStorage: session,
-          pkceAsyncStorage: session,
-          detectSessionInUriPredicate: (uri) => oauthCallback(uri, web: kIsWeb),
-        ),
-      );
+      final b = Book(_owner);
+      await b.start(polling: false);
+      if (!mounted) {
+        b.dispose();
+        return;
+      }
+      book = b;
       show(_Stage.workspace);
     } catch (e) {
-      problem = 'Could not start the shared workspace. Check your connection and project settings.';
+      problem =
+          'Could not open local records. Check available storage and try again.';
       show(_Stage.error);
     }
   }
@@ -153,14 +146,6 @@ class _LaunchFlowState extends State<LaunchFlow> {
     switch (stage) {
       case _Stage.splash:
         return const _Intro();
-      case _Stage.setup:
-        return ConnectProject(
-          onConnect: (value) async {
-            await writeProject(value.encode());
-            project = value;
-            show(_Stage.terms);
-          },
-        );
       case _Stage.terms:
         return NoticePage(onAgree: pressing ? null : accept, review: false);
       case _Stage.camera:
@@ -217,25 +202,7 @@ class _LaunchFlowState extends State<LaunchFlow> {
       case _Stage.loading:
         return const LoadingHome();
       case _Stage.workspace:
-        return Gate(
-          toggle: widget.toggle,
-          project: project,
-          disconnect: fixedProject
-              ? null
-              : () async {
-                  final owner = project.ref;
-                  try {
-                    await Supabase.instance.client.auth
-                        .signOut(scope: SignOutScope.local);
-                  } catch (_) {
-                    // Ignore network/auth errors and clear local session below.
-                  }
-                  await DeviceSession(owner).clear();
-                  await writeProject(null);
-                  await Supabase.instance.dispose();
-                  show(_Stage.setup);
-                },
-        );
+        return Workspace(book: book!, toggle: widget.toggle);
       case _Stage.error:
         return Scaffold(
           body: Center(
@@ -245,12 +212,6 @@ class _LaunchFlowState extends State<LaunchFlow> {
                 heading('Couldn’t open attendify.'),
                 Text(problem),
                 action('Try again', 'refresh-cw', start, primary: true),
-                if (!fixedProject)
-                  action(
-                    'Review project settings',
-                    'settings',
-                    () => show(_Stage.setup),
-                  ),
               ]),
             ),
           ),
@@ -381,12 +342,10 @@ class NoticePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = <String, String>{
       'Who may use the app': 'Use attendify. only to manage attendance you are authorized to handle. Verify the person presenting each card, correct mistakes with a reason and keep accounts and exports private.',
-      'What the app records': 'Student names, numbers, email addresses, enrollment, QR references, attendance, dates, corrections, administrator identity, device identifiers and sync activity support class records and reports.',
-      'Where records go': 'Shared records go to your configured Supabase project. Android keeps an encrypted offline copy and pending changes. The browser keeps public project settings locally and your login in session storage. Google sign-in shares account identity with Supabase.',
-      'Optional absence emails': 'An authorized administrator can send an individual absence notice with the subject and session time to the student’s personal email, or institutional email if no personal address is on file. Verify addresses and sync offline scans before notifications run.',
-      'Optional Google Drive copy': 'An administrator can separately authorize a scheduled copy of the class roster, subjects and attendance to a private Google Drive folder. The copy contains student information. Use only an approved account, restrict access and remove old copies according to school policy.',
-      'Camera and files': 'Camera access is optional. The scanner reads QR codes on your device. The app does not store camera footage. A card displays the name, ID, and email. Share each card only with its owner. Downloads remain wherever you save them.',
-      'Retention and your choices': 'Archiving preserves attendance history. Retention follows the project operator’s policy. Signing out does not erase the encrypted offline cache. Ask your class administrator to review, correct or remove records and explain retention.',
+      'What the app records': 'Student names, student IDs or numbers, program, year level, section, enrollment, QR references, attendance, dates and corrections support class records and reports. No email addresses or other personal contact details are collected.',
+      'Where records go': 'Records stay on this device only. Android keeps them in the app’s private encrypted storage; the web build keeps them in this browser’s local storage. There is no account, cloud database or automatic upload.',
+      'Camera and files': 'Camera access is optional. The scanner reads QR codes on your device. The app does not store camera footage. A card displays the name, ID, program, year level and section. Share each card only with its owner. Downloads remain wherever you save them.',
+      'Retention and your choices': 'Archiving preserves attendance history. Removing the app or browser data removes the records. Use the encrypted backup in Settings to keep a portable copy, and keep its password separate.',
       'Questions and corrections': 'Contact attendify.iq through the channel where you received the app. Tell us which record needs attention without sending your QR code or password.',
     };
     return Scaffold(
@@ -425,7 +384,7 @@ class NoticePage extends StatelessWidget {
                             const SizedBox(width: 12),
                             Expanded(
                               child: const Text(
-                                'Only authorized administrators may access shared records.',
+                                'Records stay on this device. Share cards and reports only with their owners.',
                                 style: TextStyle(
                                   color: ink,
                                   fontWeight: FontWeight.w600,

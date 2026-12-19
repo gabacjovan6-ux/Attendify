@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:csv/csv.dart';
@@ -40,12 +40,10 @@ Uint8List csvBytes(Grid grid) => Uint8List.fromList(
 );
 const template = [
   'full_name',
-  'student_number',
+  'student_id',
   'program',
   'year_level',
   'section',
-  'institutional_email',
-  'personal_email',
 ];
 Grid studentGrid(List<RowData> students) => [
   template,
@@ -65,7 +63,7 @@ Grid studentGrid(List<RowData> students) => [
   for (final (i, r) in list.skip(1).indexed) {
     if (r.join().trim().isEmpty) continue;
     try {
-      if (r.length != template.length) throw 'Expected seven columns.';
+      if (r.length != template.length) throw 'Expected five columns.';
       final p = <String, dynamic>{
         'id': uuid(),
         for (final (j, f) in studentFields.indexed) f: r[j].toString().trim(),
@@ -73,7 +71,7 @@ Grid studentGrid(List<RowData> students) => [
       validateStudent(p, [...current, ...result]);
       result.add(p);
     } catch (e) {
-      errors.add('Row ${i + 2} · $e');
+      errors.add('Row ${i + 2} - $e');
     }
   }
   if (result.isEmpty && errors.isEmpty) throw 'No student rows found.';
@@ -200,7 +198,7 @@ class Report {
   Map<String, Grid> get sheets => {
     'Attendance Summary': [
       ['Report', 'Scope', 'Students', 'Sessions', ...summaryCols],
-      [type, '$period · $denominator', members.length, ..._summary(sessions)],
+      [type, '$period Â· $denominator', members.length, ..._summary(sessions)],
     ],
     'Student Attendance Records': details,
     'Absence Monitoring': absence,
@@ -319,7 +317,7 @@ Future<Uint8List> reportPdf(Report r) async {
         ),
       ),
       footer: (ctx) => pw.Text(
-        'Generated $made · ${ctx.pageNumber} / ${ctx.pagesCount}',
+        'Generated $made Â· ${ctx.pageNumber} / ${ctx.pagesCount}',
         style: const pw.TextStyle(fontSize: 9),
       ),
       build: (_) => [
@@ -328,7 +326,7 @@ Future<Uint8List> reportPdf(Report r) async {
           style: pw.TextStyle(fontSize: 19, fontWeight: pw.FontWeight.bold),
         ),
         pw.Text(
-          '${info["program"]} · Year ${info["year_level"]} · ${info["section"]}    |    ${r.period}   |   ${r.denominator}',
+          '${info["program"]} Â· Year ${info["year_level"]} Â· ${info["section"]}    |    ${r.period}   |   ${r.denominator}',
         ),
         pw.Text(
           r.subjects
@@ -337,7 +335,7 @@ Future<Uint8List> reportPdf(Report r) async {
               )
               .map(
                 (s) =>
-                    '${s["name"]} ${s["instructor"]} · ${s["academic_year"]} ${s["semester"]}',
+                    '${s["name"]} ${s["instructor"]} Â· ${s["academic_year"]} ${s["semester"]}',
               )
               .join('   /   '),
         ),

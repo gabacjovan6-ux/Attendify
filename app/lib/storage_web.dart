@@ -1,14 +1,35 @@
+import 'dart:async';
+import 'dart:js_interop';
+
 import 'package:web/web.dart' as web;
 
-// Only public project settings and the notice persist for the live app.
-Future<String?> readProject() async =>
-    web.window.localStorage.getItem('attendify.project.v1');
-Future<void> writeProject(String? value) async {
-  if (value == null) {
-    web.window.localStorage.removeItem('attendify.project.v1');
-  } else {
-    web.window.localStorage.setItem('attendify.project.v1', value);
-  }
+// Local-only web storage: class records live in this browser's IndexedDB.
+// localStorage is a fallback when IndexedDB is unavailable. Nothing is sent to
+// a server.
+const _dbName = 'attendify';
+const _store = 'records';
+const _recordPrefix = 'attendify.local.v1.';
+
+web.IDBDatabase? _opened;
+
+Future<web.IDBDatabase?> _database() async {
+  final existing = _opened;
+  if (existing != null) return existing;
+  final done = Completer<web.IDBDatabase?>();
+  final request = web.window.indexedDB.open(_dbName, 1);
+  request.onupgradeneeded = ((web.Event _) {
+    final db = request.result! as web.IDBDatabase;
+    if (!db.objectStoreNames.contains(_store)) db.createObjectStore(_store);
+  }).toJS;
+  request.onsuccess = ((web.Event _) {
+    final db = request.result! as web.IDBDatabase;
+    _opened = db;
+    if (!done.isCompleted) done.complete(db);
+  }).toJS;
+  request.onerror = ((web.Event _) {
+    if (!done.isCompleted) done.complete(null);
+  }).toJS;
+  return done.future;
 }
 
 Future<String?> readSecret(String key) async =>
@@ -21,13 +42,44 @@ Future<void> writeSecret(String key, String? value) async {
   }
 }
 
-Future<String?> loadStore(String owner) async => owner == 'demo'
-    ? web.window.localStorage.getItem('attendify.demo.v1')
-    : null;
-Future<void> saveStore(String owner, String data) async {
-  if (owner == 'demo') {
-    web.window.localStorage.setItem('attendify.demo.v1', data);
+Future<String?> loadStore(String owner) async {
+  final db = await _database();
+  if (db == null) {
+    return web.window.localStorage.getItem('$_recordPrefix$owner');
   }
+  final done = Completer<String?>();
+  final request = db
+      .transaction(_store.toJS, 'readonly')
+      .objectStore(_store)
+      .get(owner.toJS);
+  request.onsuccess = ((web.Event _) {
+    final value = request.result;
+    done.complete(value == null ? null : (value as JSString).toDart);
+  }).toJS;
+  request.onerror = ((web.Event _) {
+    done.completeError('IndexedDB read failed');
+  }).toJS;
+  return done.future;
+}
+
+Future<void> saveStore(String owner, String data) async {
+  final db = await _database();
+  if (db == null) {
+    web.window.localStorage.setItem('$_recordPrefix$owner', data);
+    return;
+  }
+  final done = Completer<void>();
+  final request = db
+      .transaction(_store.toJS, 'readwrite')
+      .objectStore(_store)
+      .put(data.toJS, owner.toJS);
+  request.onsuccess = ((web.Event _) {
+    if (!done.isCompleted) done.complete();
+  }).toJS;
+  request.onerror = ((web.Event _) {
+    if (!done.isCompleted) done.completeError('IndexedDB write failed');
+  }).toJS;
+  await done.future;
 }
 
 Future<String?> readNotice() async =>

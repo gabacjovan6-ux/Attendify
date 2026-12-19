@@ -11,7 +11,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class _DemoBook extends Book {
   _DemoBook()
-    : super('demo', null, save: (_, _) async {}, read: (_) async => null);
+    : super('demo', save: (_, _) async {}, read: (_) async => null);
   final requests = <List<String>>[];
 
   @override
@@ -37,7 +37,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         scaffoldMessengerKey: messenger,
-        home: child ?? Workspace(book: b, toggle: () {}, logout: () {}),
+        home: child ?? Workspace(book: b, toggle: () {}),
       ),
     );
     await tester.pumpAndSettle();
@@ -54,16 +54,18 @@ void main() {
   testWidgets(
     'agreement comes before camera setup and survives restarting the app',
     (tester) async {
-      FlutterSecureStorage.setMockInitialValues({
-        'attendify.project.v1': jsonEncode({
-          'url': 'https://exampleproject.supabase.co',
-          'key': 'sb_publishable_exampletest123',
-        }),
-      });
+      FlutterSecureStorage.setMockInitialValues({});
       await phone(tester, child: LaunchFlow(toggle: () {}));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.text('Terms & privacy'), findsOneWidget);
+      expect(
+        find.text('Terms & privacy'),
+        findsOneWidget,
+        reason: tester
+            .widgetList<Text>(find.byType(Text))
+            .map((w) => w.data)
+            .join(' | '),
+      );
       expect(find.text('Allow camera'), findsNothing);
       await tap(tester, 'I agree');
       expect(find.text('Not now'), findsOneWidget);
@@ -75,17 +77,13 @@ void main() {
       expect(find.text('I agree'), findsNothing);
     },
   );
-  testWidgets('admin can choose late cutoff and disable notices on a phone', (
-    tester,
-  ) async {
+  testWidgets('admin can choose the late cutoff on a phone', (tester) async {
     // Keep the book's serialized write queue in the widget test clock.
     b.dispose();
     b = _DemoBook();
     await b.start(polling: false);
-    b.settings['mail_ready'] = true;
     await phone(tester);
     await tap(tester, 'New session');
-    expect(find.text('Email absent students'), findsOneWidget);
     final cutoff = find.textContaining('Late from').first;
     await tester.ensureVisible(cutoff);
     await tester.pumpAndSettle();
@@ -96,7 +94,6 @@ void main() {
     await tap(tester, 'Mark late arrivals');
     expect(find.textContaining('Late from'), findsNothing);
     await tap(tester, 'Mark late arrivals');
-    await tap(tester, 'Email absent students');
     await tap(tester, 'Create session');
     final m = b.meetings.first;
     expect(
@@ -107,7 +104,6 @@ void main() {
           .map((w) => w.data)
           .join(' '),
     );
-    expect(m['email_absent'], false);
     expect(
       DateTime.parse(m['late_at'])
           .difference(DateTime.parse(m['start_at']))
@@ -196,7 +192,6 @@ void main() {
         {'program': 'BSCS'},
         {'year_level': '4'},
         {'section': 'C'},
-        {'email': 'new@example.test'},
         {'number': '26-0001'},
         {'digest': 'rotated'},
       ]) {
@@ -249,7 +244,6 @@ void main() {
       final long = {
         ...group.first,
         'name': 'A very long name with many components ' * 3,
-        'email': '${"part" * 20}@example.test',
       };
       expect(
         await cardImage(long, codes[group.first['id']], false),

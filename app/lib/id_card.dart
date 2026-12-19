@@ -35,7 +35,6 @@ Object cardIdentity(RowData p) => (
   p['expires'],
   p['name'],
   p['number'],
-  p['email'],
   p['program'],
   p['year_level'],
   p['section'],
@@ -111,7 +110,6 @@ List<String> _wrap(String input, int limit, int lines) {
 
 List<_Line> _labels(RowData p) {
   final name = _wrap(p['name'].toString().toUpperCase(), 23, 3);
-  final email = _wrap(p['email'].toString(), 39, 3);
   final classLine = cardClassLine(p);
   return [
     const _Line(
@@ -144,16 +142,8 @@ List<_Line> _labels(RowData p) {
       ),
     const _Line('STUDENT ID', 767, 380, 24, 18, bold: true),
     _Line(p['number'].toString(), 802, 507, 43, 33, color: _ink, bold: true),
-    const _Line('EMAIL', 854, 390, 22, 18, bold: true),
-    for (final (i, t) in email.indexed)
-      _Line(
-        t,
-        899 + (i - (email.length - 1) / 2) * (65 / email.length),
-        558,
-        65 / email.length,
-        26,
-        color: _ink,
-      ),
+    const _Line('LOCAL RECORD', 854, 390, 22, 18, bold: true),
+    const _Line('Name, ID, program, year, section only', 899, 558, 65, 26, color: _ink),
     const _Line('attendify.', 970, 133, 40, 26, center: 340, bold: true),
   ];
 }

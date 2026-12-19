@@ -1,3 +1,5 @@
+> **Note:** The current build is local-only. References below to Supabase credentials, Google/password login and scheduled Drive copies describe the previous cloud-enabled build and no longer apply.
+
 # Deploying Attendify 0.4.0
 
 The December 18 internal builds use the same hosted Supabase project. The project URL and publishable key are embedded. Public sign-ups are disabled. The administrator has a confirmed email and an assigned class. Google and password login are enabled. The app checks the Google provider when it opens. Keep the downloaded OAuth JSON outside the workspace and deployment files. Scheduled Drive copies require separate authorization.

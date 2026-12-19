@@ -32,8 +32,6 @@ const studentFields = [
   'program',
   'year_level',
   'section',
-  'email',
-  'personal',
 ];
 const subjectFields = [
   'code',
@@ -54,12 +52,10 @@ const settingsFields = [
 ];
 const labels = {
   'name': 'Full name',
-  'number': 'Student number',
+  'number': 'Student ID / Student number',
   'program': 'Program',
   'year_level': 'Year level',
   'section': 'Section',
-  'email': 'Institutional email',
-  'personal': 'Personal email (optional)',
   'code': 'Subject code',
   'instructor': 'Instructor (optional)',
   'schedule': 'Class schedule',
@@ -173,22 +169,13 @@ Tally tally(Iterable<RowData> meetings, {String? student, bool live = false}) {
 }
 
 void validateStudent(RowData st, Iterable<RowData> people) {
-  for (final f in studentFields.where((f) => f != 'personal')) {
+  for (final f in studentFields) {
     if ((st[f] ?? '').toString().trim().isEmpty) {
       throw '${labels[f]} is required.';
     }
   }
-  if (st['name'].length > 150 || st['number'].length > 60) {
+  if (st['name'].toString().length > 150 || st['number'].toString().length > 60) {
     throw 'Name or number is too long.';
-  }
-  for (final f in ['email', 'personal']) {
-    if ((st[f] ?? '').toString().length > 254) {
-      throw 'Email must be 254 characters or fewer.';
-    }
-    if ((st[f] ?? '') != '' &&
-        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(st[f])) {
-      throw 'Check ${labels[f]}.';
-    }
   }
   if (people.any(
     (x) =>
@@ -242,7 +229,6 @@ RowData meetingData(
   bool open, {
   bool timed = false,
   int? lateMinutes,
-  bool emailAbsent = false,
 }) {
   if (lateMinutes != null &&
       (lateMinutes < 0 || lateMinutes >= end.difference(start).inMinutes)) {
@@ -256,7 +242,6 @@ RowData meetingData(
     'id': uuid(),
     'day': dateKey(start),
     'timed': timed,
-    'email_absent': timed && emailAbsent,
     if (lateMinutes != null)
       'late_at': manilaInstant(start)
           .add(Duration(minutes: lateMinutes))
@@ -288,8 +273,6 @@ RowData sampleClass() {
       'id': uuid(),
       'name': name,
       'number': '26-${1001 + i}',
-      'email': 'student${i + 1}@example.test',
-      'personal': '',
       'program': 'BSIT',
       'year_level': '2',
       'section': 'A',
@@ -411,8 +394,8 @@ String identify(RowData school, RowData meeting, String proof) {
   return id;
 }
 
-// The same projection drives the demo and the provisional Android record.
-// The server rechecks every cloud command independently.
+// The same projection drives every local change, on Android and in the browser.
+// Each change is applied to the device snapshot before it is persisted.
 void project(RowData db, RowData event) {
   final d = clone(event['data']);
   final id = d['id'];

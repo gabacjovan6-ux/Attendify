@@ -20,22 +20,7 @@ extension _Phone on _Desk {
             onTap: () => go(8),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 3),
-              child: chip(
-                b.demo
-                    ? 'Demo'
-                    : b.conflict
-                    ? 'Review'
-                    : b.queue.isNotEmpty
-                    ? '${b.queue.length} pending'
-                    : b.online
-                    ? 'Synced'
-                    : 'Offline',
-                b.demo
-                    ? powder
-                    : b.online && !b.conflict
-                    ? green
-                    : butter,
-              ),
+              child: chip('Local', powder),
             ),
           ),
           const SizedBox(width: 5),

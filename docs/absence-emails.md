@@ -1,3 +1,5 @@
+> **Historical only:** Absence emails, Google sign-in and the Drive copy were removed. The current local-only app has no email feature.
+
 # Absence email setup
 
 Use one private Google Apps Script project per class. The sending Google account must belong to an assigned admin. An existing Attendify Drive installation already has the class configuration. For a new script, complete the identity setup in the [Drive guide](cloud.md#google-drive) first. The Drive trigger is optional.

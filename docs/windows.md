@@ -1,3 +1,5 @@
+> **Note:** Database sync and Drive/absence-email tools from the previous cloud-enabled build are no longer part of the local-only app.
+
 # Windows 11 at VS Code
 
 [Simulan ang Attendify](../README.md) · [Supabase setup](cloud.md) · [Tests](validation.md)

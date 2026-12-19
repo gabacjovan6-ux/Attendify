@@ -6,9 +6,6 @@ import 'package:sqflite/sqflite.dart';
 import 'vault.dart';
 
 const _secure = FlutterSecureStorage();
-Future<String?> readProject() => readSecret('attendify.project.v1');
-Future<void> writeProject(String? value) =>
-    writeSecret('attendify.project.v1', value);
 Future<String?> readSecret(String key) => _secure.read(key: key);
 Future<void> writeSecret(String key, String? value) =>
     _secure.write(key: key, value: value);

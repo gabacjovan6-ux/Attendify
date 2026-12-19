@@ -2,16 +2,11 @@ part of 'main.dart';
 
 class Workspace extends StatefulWidget {
   final Book book;
-  final Project? project;
-  final bool googleEnabled;
-  final VoidCallback toggle, logout;
+  final VoidCallback toggle;
   const Workspace({
     super.key,
     required this.book,
-    this.project,
-    this.googleEnabled = false,
     required this.toggle,
-    required this.logout,
   });
   @override
   State<Workspace> createState() => _Desk();
@@ -130,8 +125,7 @@ class _Desk extends State<Workspace> {
                         (f == 'reason' ? 'Reason' : 'Backup password'),
                   ),
                   validator: (s) =>
-                      !['personal', 'instructor'].contains(f) &&
-                          s!.trim().isEmpty
+                      f != 'instructor' && s!.trim().isEmpty
                       ? 'Required'
                       : null,
                 ),
@@ -215,11 +209,7 @@ class _Desk extends State<Workspace> {
         nav(9),
         const SizedBox(height: 12),
         panel(
-          hint(
-            b.demo
-                ? 'Fictional class · Changes are saved on this device. Use sample data only.'
-                : '${b.queue.length} pending\nLast sync · ${stamp(b.box["last"])}',
-          ),
+          hint('Local class · Changes are saved on this device only.'),
           pad: 14,
         ),
       ],
@@ -260,22 +250,7 @@ class _Desk extends State<Workspace> {
                 ),
               InkWell(
                 onTap: () => go(8),
-                child: chip(
-                  b.demo
-                      ? 'Demo'
-                      : b.conflict
-                      ? 'Review'
-                      : b.queue.isNotEmpty
-                      ? '${b.queue.length} pending'
-                      : b.online
-                      ? 'Online'
-                      : 'Offline',
-                  b.demo
-                      ? butter
-                      : b.online && !b.conflict
-                      ? green
-                      : peach,
-                ),
+                child: chip('Local', butter),
               ),
               if (mobile)
                 PopupMenuButton<int>(
@@ -309,19 +284,6 @@ class _Desk extends State<Workspace> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: b,
     builder: (_, child) {
-      if (b.locked) {
-        return Scaffold(
-          body: Center(
-            child: panel(
-              stack([
-                heading('Access revoked'),
-                hint('Class data is locked. Contact your administrator.'),
-                action('Sign out', 'log-out', widget.logout),
-              ]),
-            ),
-          ),
-        );
-      }
       final mobile = MediaQuery.sizeOf(context).width < 900;
       final page = switch (index) {
         0 => dashboard(),
@@ -361,42 +323,6 @@ class _Desk extends State<Workspace> {
                     children: [
                       bar(mobile),
                       const Divider(height: 1),
-                      if (!b.demo && !b.online && !b.stale && !b.conflict)
-                        Material(
-                          color: powder,
-                          child: InkWell(
-                            onTap: () => go(8),
-                            child: Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Row(
-                                children: [
-                                  glyph('wifi-off', size: 17, color: deep),
-                                  const SizedBox(width: 8),
-                                  const Expanded(
-                                    child: Text(
-                                      'Offline · New students and subjects appear after sync.',
-                                      style: TextStyle(
-                                        color: deep,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (b.stale || b.conflict)
-                        Container(
-                          color: butter,
-                          padding: const EdgeInsets.all(9),
-                          child: Text(
-                            b.conflict
-                                ? 'Sync needs review. Open Synchronization.'
-                                : 'Roster is over a day old. Refresh before scanning.',
-                            style: const TextStyle(color: ink),
-                          ),
-                        ),
                       Expanded(
                         child: SingleChildScrollView(
                           controller: scroll,

@@ -17,10 +17,8 @@ void main() {
       true,
       timed: true,
       lateMinutes: 15,
-      emailAbsent: true,
     );
     expect(m['late_at'], '2026-12-18T16:05:00.000Z');
-    expect(m['email_absent'], true);
     expect(scanStatus(m, '2026-12-18T16:04:59Z'), 'Present');
     expect(scanStatus(m, '2026-12-19T00:05:00+08:00'), 'Late');
     expect(() => scanStatus(m, m['end_at']), throwsA(contains('ended')));

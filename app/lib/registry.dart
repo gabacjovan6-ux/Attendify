@@ -36,7 +36,7 @@ extension _Registry on _Desk {
                 ListTile(
                   title: Text('${p["number"]} · ${p["name"]}'),
                   subtitle: Text(
-                    '${p["email"]} · ${p["program"]} ${p["year_level"]}-${p["section"]}',
+                    '${p["program"]} ${p["year_level"]}-${p["section"]}',
                   ),
                 ),
             ]),
@@ -164,7 +164,7 @@ extension _Registry on _Desk {
           () => guard(() => editPerson()),
           primary: true,
         ),
-        action('Import CSV', 'cloud-upload', () => guard(importCSV)),
+        action('Import CSV', 'file-spreadsheet', () => guard(importCSV)),
         action(
           'Template',
           'file-down',
@@ -514,7 +514,7 @@ extension _Registry on _Desk {
                                       k == 'rotate'
                                           ? 'Generate a new QR code?'
                                           : 'Revoke this QR code?',
-                                      'The old card will stop working. Offline scanners learn about this on their next sync.',
+                                      'The old card will stop working on this device. Hand the new card to the student.',
                                     )) {
                                       await b.act(k, {'id': p['id']});
                                     }
@@ -566,7 +566,7 @@ class _CardState extends State<StudentCard> {
         'JPG' => await cardImage(p, proof, true),
         _ => view.png,
       };
-      if (!mounted || widget.book.locked) return;
+      if (!mounted) return;
       checkCardSelection([p], widget.book.people);
       await download(
         '${cardBase(p)}.${fmt.toLowerCase()}',
@@ -630,7 +630,7 @@ class _CardState extends State<StudentCard> {
                   child: Image.memory(
                     view.png,
                     semanticLabel:
-                        'Student ID for ${widget.p["name"]}, ${cardClassLine(widget.p)}, ${widget.p["number"]}, ${widget.p["email"]}',
+                        'Student ID for ${widget.p["name"]}, ${cardClassLine(widget.p)}, ${widget.p["number"]}',
                   ),
                 ),
               ),
@@ -715,7 +715,7 @@ class _BatchState extends State<_BatchCards> {
         ],
       ),
     );
-    if (ok != true || !mounted || widget.book.locked || busy) return;
+    if (ok != true || !mounted || busy) return;
     setState(() {
       busy = true;
       progress = 0;
@@ -726,7 +726,7 @@ class _BatchState extends State<_BatchCards> {
       checkCardSelection(valid, widget.book.people);
       final ids = valid.map<String>((p) => p['id']).toList();
       final codes = await widget.book.cards(ids);
-      if (!mounted || widget.book.locked) return;
+      if (!mounted) return;
       if (ids.any((id) => codes[id] == null)) {
         throw 'A card is no longer available. Refresh the class and retry.';
       }
@@ -737,7 +737,7 @@ class _BatchState extends State<_BatchCards> {
       final bytes = pdf
           ? await cardsPdf(valid, codes, sheet: true, progress: tick)
           : await cardZip(valid, codes, jpg: format == 'JPG', progress: tick);
-      if (!mounted || widget.book.locked) return;
+      if (!mounted) return;
       checkCardSelection(valid, widget.book.people);
       await download(
         pdf

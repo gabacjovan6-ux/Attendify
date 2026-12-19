@@ -1,3 +1,5 @@
+> **Note:** Database, sender and Drive test scripts belong to the previous cloud-enabled build and have been removed. For the local-only build, run `flutter analyze --no-pub` and `flutter test --no-pub` in `app/`, then rebuild and stage the web app.
+
 # Attendify verification
 
 [Start guide](../README.md) · [Windows test commands](windows.md) · [Shared database procedure](cloud.md)

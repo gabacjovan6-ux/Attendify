@@ -1,5 +1,5 @@
 param(
- [ValidateSet('setup','doctor','test','chrome','android','build-web','build-apk','build-all')]
+ [ValidateSet('doctor','test','chrome','android','build-web','build-apk','build-all')]
  [string]$Task='doctor',
  [switch]$Cloud,
  [switch]$Internal,
@@ -7,24 +7,8 @@ param(
 )
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot\env.ps1"
-$settings=Join-Path $env:LOCALAPPDATA 'Attendify\cloud.json'
-if($Task -eq 'setup'){
- $url=(Read-Host 'Supabase project URL (https://YOUR_REF.supabase.co)').Trim().TrimEnd('/')
- $publishable=(Read-Host 'Publishable key beginning sb_publishable_').Trim()
- if ($url -notmatch '^https://[a-z0-9-]+\.supabase\.co$' -or $publishable -notmatch '^sb_publishable_[a-zA-Z0-9_-]+$') {
-    throw 'Use the project HTTPS URL and a publishable key. Never use a secret key.'
- }
- New-Item -ItemType Directory -Force -Path (Split-Path $settings) | Out-Null
- $json=@{SUPABASE_URL=$url;SUPABASE_PUBLISHABLE_KEY=$publishable}|ConvertTo-Json
- [IO.File]::WriteAllText($settings,$json,[Text.UTF8Encoding]::new($false))
- Write-Output "Saved public configuration to $settings. Use -Cloud when building or running."
- return
-}
+# Local-only build: -Cloud is accepted for compatibility and ignored.
 $defines=@()
-if($Cloud){
- if(!(Test-Path -LiteralPath $settings)){throw 'Run setup first to configure the shared project.'}
- $defines=@("--dart-define-from-file=$settings")
-}
 function Invoke-AttendifyFlutter([string[]]$Arguments){
  & flutter @Arguments
  if($LASTEXITCODE){throw "Flutter failed during $($Arguments[0]). Read the error above."}

@@ -13,8 +13,6 @@ extension _Attendance on _Desk {
     int length = 90;
     bool open = true;
     int? grace = 15;
-    final mailReady = b.settings['mail_ready'] == true;
-    bool notify = mailReady;
     DateTime startTime() =>
         DateTime.utc(date.year, date.month, date.day, time.hour, time.minute);
     TimeOfDay atMinute(int offset) =>
@@ -125,17 +123,6 @@ extension _Attendance on _Desk {
               ],
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Email absent students'),
-                subtitle: hint(
-                  mailReady
-                      ? 'Personal email first, otherwise institutional. Sync offline scans within 5 minutes of closing.'
-                      : 'Set up absence emails in Administrator settings, then refresh the class.',
-                ),
-                value: notify,
-                onChanged: mailReady ? (v) => set(() => notify = v) : null,
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
                 title: const Text('Open immediately'),
                 subtitle: hint(
                   open
@@ -173,7 +160,6 @@ extension _Attendance on _Desk {
       open,
       timed: true,
       lateMinutes: grace,
-      emailAbsent: notify,
     );
     await b.act('session', data);
     go(3, meeting: data['id']);
@@ -385,8 +371,6 @@ extension _Attendance on _Desk {
               'Auto-close at ${clock(s["end_at"])} PHT',
             if (s['generation'] != 1 && s['status'] == 'Open')
               'Reopened for corrections. Close manually.',
-            if (s['email_absent'] == true)
-              'Absence emails enabled · 5 minutes for sync after end time',
           ].join(' · '),
         ),
       if (!scheduled)
@@ -421,7 +405,7 @@ extension _Attendance on _Desk {
                 contentPadding: EdgeInsets.zero,
                 title: Text(b.person(id)['name']),
                 subtitle: hint(
-                  '${s["notices"]?[id] == null ? "" : "Email ${s["notices"][id]} · "}${b.person(id)["number"]}${s["marks"][id] == null ? "" : " · ${clock(s['marks'][id]['recorded_at'])}"}',
+                  '${b.person(id)["number"]}${s["marks"][id] == null ? "" : " · ${clock(s['marks'][id]['recorded_at'])}"}',
                 ),
                 trailing: scheduled
                     ? null
@@ -478,11 +462,7 @@ class _ScanState extends State<ScanPage> {
       });
       final mark = b.meeting(widget.id)['marks'][pid];
       result =
-          '${mark["status"].toString().toUpperCase()} · ${p["name"]} · ${p["number"]}\n${b.subject(s["subject_id"])["name"]} · ${stamp(mark["recorded_at"])}\n${b.demo
-              ? "Saved in demo"
-              : b.queue.isEmpty
-              ? "Synced"
-              : "Saved on device"}';
+          '${mark["status"].toString().toUpperCase()} · ${p["name"]} · ${p["number"]}\n${b.subject(s["subject_id"])["name"]} · ${stamp(mark["recorded_at"])}\nSaved on this device';
       ok = true;
       unawaited(HapticFeedback.mediumImpact());
     } catch (e) {
@@ -499,9 +479,6 @@ class _ScanState extends State<ScanPage> {
     listenable: widget.book,
     builder: (_, child) {
       final b = widget.book;
-      if (b.locked) {
-        return const Scaffold(body: Center(child: Text('Access revoked.')));
-      }
       if (!b.meetings.any((m) => m['id'] == widget.id)) {
         return Scaffold(
           appBar: AppBar(),
@@ -539,13 +516,7 @@ class _ScanState extends State<ScanPage> {
                       chip('${t.waiting} left'),
                       badge(s['status']),
                     ]),
-                    hint(
-                      '${s["day"]} · ${b.demo
-                          ? "Demo"
-                          : b.online
-                          ? "Online"
-                          : "Offline"} · ${b.queue.length} pending',
-                    ),
+                    hint('${s["day"]} · Saved on this device'),
                     if (s['status'] == 'Open')
                       ClipRRect(
                         borderRadius: BorderRadius.circular(16),
@@ -615,8 +586,7 @@ class _ScanState extends State<ScanPage> {
                       'pencil',
                       () => Navigator.pop(context),
                     ),
-                    if (b.demo)
-                      action('Test next sample card', 'qr-code', () {
+                    action('Test next sample card', 'qr-code', () {
                         final id = roster(s)
                             .where(
                               (i) =>
