@@ -5,6 +5,13 @@ bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 const _policy = '2026-12-18.2';
 const _owner = 'local';
 
+// Registered local account. The password is compared as a salted SHA-256
+// digest so the plain text is not kept in the compiled app. Nothing leaves the
+// device: this is a local gate, not a cloud account.
+const _account = 'jovangabac2026';
+const _salt = 'attendify.login.v1';
+const _digest = '4a9c5e53e0ad200c3ed99cde772208c103603e4db8da8f69f15eafaa4538a974';
+
 class LaunchFlow extends StatefulWidget {
   final VoidCallback toggle;
   const LaunchFlow({super.key, required this.toggle});
@@ -12,12 +19,16 @@ class LaunchFlow extends StatefulWidget {
   State<LaunchFlow> createState() => _LaunchFlowState();
 }
 
-enum _Stage { splash, terms, camera, loading, workspace, error }
+enum _Stage { splash, terms, login, camera, loading, workspace, error }
 
 class _LaunchFlowState extends State<LaunchFlow> {
   var stage = _Stage.splash;
   bool pressing = false;
   String problem = '';
+  String loginProblem = '';
+  bool hidePassword = true;
+  final account = TextEditingController();
+  final password = TextEditingController();
   Book? book;
   @override
   void initState() {
@@ -27,6 +38,8 @@ class _LaunchFlowState extends State<LaunchFlow> {
 
   @override
   void dispose() {
+    account.dispose();
+    password.dispose();
     book?.dispose();
     super.dispose();
   }
@@ -54,11 +67,7 @@ class _LaunchFlowState extends State<LaunchFlow> {
         show(_Stage.terms);
         return;
       }
-      if (_android && seen.endsWith('|pending')) {
-        show(_Stage.camera);
-        return;
-      }
-      await open();
+      show(_Stage.login);
     } catch (e) {
       problem =
           'Unable to read local settings. Check available storage and try again.';
@@ -71,14 +80,46 @@ class _LaunchFlowState extends State<LaunchFlow> {
     setState(() => pressing = true);
     try {
       await writeNotice('$_policy|${now()}|${_android ? "pending" : "done"}');
-      if (_android) {
+      show(_Stage.login);
+    } catch (e) {
+      problem =
+          'Your choice could not be saved. Allow local storage and try again.';
+      show(_Stage.error);
+    }
+  }
+
+  Future<void> signIn() async {
+    if (pressing) return;
+    final name = account.text.trim();
+    final secret = password.text;
+    if (name.isEmpty || secret.isEmpty) {
+      setState(
+        () => loginProblem = 'Enter your username and password to continue.',
+      );
+      return;
+    }
+    if (name != _account || digest('$_salt$secret') != _digest) {
+      setState(() => loginProblem = 'Incorrect username or password.');
+      return;
+    }
+    setState(() {
+      pressing = true;
+      loginProblem = '';
+    });
+    password.clear();
+    try {
+      final seen = await readNotice();
+      if (!mounted) return;
+      if (seen != null && !seen.startsWith('$_policy|')) {
+        show(_Stage.terms);
+      } else if (_android && seen != null && seen.endsWith('|pending')) {
         show(_Stage.camera);
       } else {
         await open();
       }
     } catch (e) {
       problem =
-          'Your choice could not be saved. Allow local storage and try again.';
+          'Unable to read local settings. Check available storage and try again.';
       show(_Stage.error);
     }
   }
@@ -141,6 +182,116 @@ class _LaunchFlowState extends State<LaunchFlow> {
     }
   }
 
+  Widget loginPage() => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(26),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 410),
+            child: AutofillGroup(
+              child: stack([
+                Align(alignment: Alignment.centerLeft, child: brand()),
+                const SizedBox(height: 8),
+                Container(
+                  height: 150,
+                  decoration: BoxDecoration(
+                    color: powder,
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  child: Center(
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        glyph('lock-keyhole', size: 94, color: deep),
+                        Positioned(
+                          right: 86,
+                          top: 24,
+                          child: glyph('circle-user', size: 44, color: deep),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                heading('Welcome back', 27),
+                const Text(
+                  'Sign in with the registered class account to open the attendance records saved on this device.',
+                  style: TextStyle(fontSize: 16, height: 1.5),
+                ),
+                TextField(
+                  controller: account,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.username],
+                  onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                  decoration: InputDecoration(
+                    labelText: 'Username',
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: glyph('circle-user'),
+                    ),
+                  ),
+                ),
+                TextField(
+                  controller: password,
+                  obscureText: hidePassword,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.password],
+                  onSubmitted: (_) => signIn(),
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: glyph('lock-keyhole'),
+                    ),
+                    suffixIcon: IconButton(
+                      tooltip: hidePassword ? 'Show password' : 'Hide password',
+                      onPressed: () =>
+                          setState(() => hidePassword = !hidePassword),
+                      icon: glyph('eye'),
+                    ),
+                  ),
+                ),
+                if (loginProblem.isNotEmpty)
+                  Row(
+                    children: [
+                      glyph(
+                        'circle-alert',
+                        size: 18,
+                        color: const Color(0xffb3261e),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          loginProblem,
+                          style: const TextStyle(
+                            color: Color(0xffb3261e),
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                action(
+                  'Sign in',
+                  'arrow-up-right',
+                  pressing ? null : signIn,
+                  primary: true,
+                ),
+                hint(
+                  'The account is checked on this device only. Ask the class administrator if you need the password reset.',
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     switch (stage) {
@@ -148,6 +299,8 @@ class _LaunchFlowState extends State<LaunchFlow> {
         return const _Intro();
       case _Stage.terms:
         return NoticePage(onAgree: pressing ? null : accept, review: false);
+      case _Stage.login:
+        return loginPage();
       case _Stage.camera:
         return Scaffold(
           body: SafeArea(
@@ -341,9 +494,9 @@ class NoticePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = <String, String>{
-      'Who may use the app': 'Use attendify. only to manage attendance you are authorized to handle. Verify the person presenting each card, correct mistakes with a reason and keep accounts and exports private.',
+      'Who may use the app': 'Use attendify. only to manage attendance you are authorized to handle. Sign in with the registered class account and keep its password private. Verify the person presenting each card, correct mistakes with a reason and keep exports private.',
       'What the app records': 'Student names, student IDs or numbers, program, year level, section, enrollment, QR references, attendance, dates and corrections support class records and reports. No email addresses or other personal contact details are collected.',
-      'Where records go': 'Records stay on this device only. Android keeps them in the app’s private encrypted storage; the web build keeps them in this browser’s local storage. There is no account, cloud database or automatic upload.',
+      'Where records go': 'Records stay on this device only. Android keeps them in the app’s private encrypted storage; the web build keeps them in this browser’s local storage. The class sign-in is checked on this device too. There is no cloud account, cloud database or automatic upload.',
       'Camera and files': 'Camera access is optional. The scanner reads QR codes on your device. The app does not store camera footage. A card displays the name, ID, program, year level and section. Share each card only with its owner. Downloads remain wherever you save them.',
       'Retention and your choices': 'Archiving preserves attendance history. Removing the app or browser data removes the records. Use the encrypted backup in Settings to keep a portable copy, and keep its password separate.',
       'Questions and corrections': 'Contact attendify.iq through the channel where you received the app. Tell us which record needs attention without sending your QR code or password.',

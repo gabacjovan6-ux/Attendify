@@ -52,7 +52,7 @@ void main() {
   }
 
   testWidgets(
-    'agreement comes before camera setup and survives restarting the app',
+    'registered account is required before camera setup and after a restart',
     (tester) async {
       FlutterSecureStorage.setMockInitialValues({});
       await phone(tester, child: LaunchFlow(toggle: () {}));
@@ -66,15 +66,40 @@ void main() {
             .map((w) => w.data)
             .join(' | '),
       );
+      expect(find.text('Sign in'), findsNothing);
       expect(find.text('Allow camera'), findsNothing);
       await tap(tester, 'I agree');
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(find.text('Not now'), findsNothing);
+
+      await tester.enterText(find.byType(TextField).first, 'jovangabac2026');
+      await tester.enterText(find.byType(TextField).last, 'not-the-password');
+      await tap(tester, 'Sign in');
+      expect(find.text('Incorrect username or password.'), findsOneWidget);
+      expect(find.text('Not now'), findsNothing);
+
+      await tester.enterText(find.byType(TextField).first, 'someone-else');
+      await tester.enterText(find.byType(TextField).last, 'jovangabac@2026');
+      await tap(tester, 'Sign in');
+      expect(find.text('Incorrect username or password.'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'jovangabac2026');
+      await tester.enterText(find.byType(TextField).last, 'jovangabac@2026');
+      await tap(tester, 'Sign in');
       expect(find.text('Not now'), findsOneWidget);
+      expect(find.text('Sign in'), findsNothing);
+
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(MaterialApp(home: LaunchFlow(toggle: () {})));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.text('Allow camera'), findsOneWidget);
+      expect(find.text('Allow camera'), findsNothing);
       expect(find.text('I agree'), findsNothing);
+      expect(find.text('Welcome back'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'jovangabac2026');
+      await tester.enterText(find.byType(TextField).last, 'jovangabac@2026');
+      await tap(tester, 'Sign in');
+      expect(find.text('Allow camera'), findsOneWidget);
     },
   );
   testWidgets('admin can choose the late cutoff on a phone', (tester) async {

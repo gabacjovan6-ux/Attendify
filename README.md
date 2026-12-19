@@ -2,12 +2,12 @@
 
 [Web app](https://attendify-eight-roan.vercel.app/) · [Android APK](https://github.com/gabacjovan6-ux/Attendify/releases/download/v0.4.0/Attendify.apk) · [Downloads at SHA-256](https://github.com/gabacjovan6-ux/Attendify/releases/tag/v0.4.0)
 
-Local-only na ang Attendify. Nasa device lang ang records: private encrypted storage sa Android at IndexedDB (may localStorage fallback) sa browser. Walang account, cloud database, Google sign-in, Google Drive copy o absence-email. Puwedeng mag-scan ng QR, mag-manage ng roster at subjects, magwasto ng attendance na may audit trail, at mag-download ng reports.
+Local-only na ang Attendify. Nasa device lang ang records: private encrypted storage sa Android at IndexedDB (may localStorage fallback) sa browser. May lokal na sign-in gamit ang registered class account, pero walang cloud database, Google sign-in, Google Drive copy o absence-email. Puwedeng mag-scan ng QR, mag-manage ng roster at subjects, magwasto ng attendance na may audit trail, at mag-download ng reports.
 
 ## Paano gamitin
 
 1. Buksan ang [web app](https://attendify-eight-roan.vercel.app/) o i-install ang APK mula sa [GitHub Releases](https://github.com/gabacjovan6-ux/Attendify/releases/tag/v0.4.0). Release mode ang APK at local Android SDK test certificate ang gamit para sa internal installation.
-2. Basahin ang privacy notice. Walang sign-in—direkta itong bubukas sa local class records. Sa unang Android launch, pipiliin kung papayagan ang camera; pwede ring gamitin ang manual roster.
+2. Basahin ang privacy notice, tapos mag-sign in gamit ang registered class account (`jovangabac2026`; hiwalay na ibinigay ang password). Sinusuri lang sa device ang account—walang cloud login. Sa unang Android launch, pipiliin kung papayagan ang camera; pwede ring gamitin ang manual roster.
 3. I-edit ang class, students, subjects at sessions sa app. Lahat ng changes ay sine-save agad sa device. Gamitin ang **Settings → Encrypted backup** para sa portable copy; **Restore backup** para ibalik ito.
 
 ## Minimal na data ng estudyante
